@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Python 3.11 or later and uv.
+- Python 3.12 or later and uv.
 - PostgreSQL 15 or 16 with a database role permitted to install `btree_gist` (or an administrator-provisioned extension).
 - Repository checked out with the existing `src/pyproject.toml` and `src/uv.lock`.
 

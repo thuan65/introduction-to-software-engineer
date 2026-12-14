@@ -6,9 +6,11 @@
 
 ### Project root and dependency workflow
 
-- **Decision**: Treat the existing `src/` directory as the project root and preserve its `pyproject.toml` and `uv.lock`. Use the existing Python 3.11+ and dependency declarations.
+- **Decision**: Treat the existing `src/` directory as the project root and preserve its `pyproject.toml` and `uv.lock` as the dependency sources. Align the Python minimum with Django 6.1.4's Python 3.12+ requirement.
 - **Rationale**: The repository already has a managed project and lockfile at `src/`; creating a nested project would violate the requested layout and duplicate dependency management.
 - **Alternatives considered**: Move project files to the repository root or create `src/src/`; both violate the feature scope.
+
+- **Compatibility adjustment**: The original manifest declared Python 3.11+, while Django 6.1.4 requires Python 3.12+. The project minimum is set to Python 3.12, and CI uses the repository-pinned Python 3.14 runtime so the locked installation is satisfiable.
 
 ### PostgreSQL booking overlap protection
 

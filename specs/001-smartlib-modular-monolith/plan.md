@@ -8,7 +8,7 @@ Create the SmartLib Django modular-monolith scaffold entirely beneath the existi
 
 ## Technical Context
 
-**Language/Version**: Python 3.11 minimum, from `src/pyproject.toml` (`requires-python = ">=3.11"`).
+**Language/Version**: Python 3.12 minimum, compatible with Django 6.1.4 and declared by `src/pyproject.toml`.
 
 **Primary Dependencies**: Existing `src/pyproject.toml` dependencies: Django (`>=6.1.4`), psycopg 3 binary, python-dotenv, Gunicorn, and WhiteNoise. Existing development group supplies pytest, pytest-django, pytest-cov, Playwright, Black, and Flake8.
 
@@ -130,7 +130,7 @@ src/
 ## CI Design
 
 - Trigger on pushes, pull requests, and manual dispatch.
-- Use an Ubuntu runner with Python 3.11 and PostgreSQL 16 as a healthy service container (`pg_isready` health check; expose port 5432 to the runner).
+- Use an Ubuntu runner with the repository-pinned Python 3.14 and PostgreSQL 16 as a healthy service container (`pg_isready` health check; expose port 5432 to the runner).
 - Set PostgreSQL test credentials and database host/port as job environment variables consumed by `config.settings`.
 - Set job-level `defaults.run.working-directory: ./src`; checkout still occurs at repository root so `.github/workflows/ci.yml` is discoverable.
 - Install the project and development dependency group from the existing lock with `uv sync --locked --all-groups`.
