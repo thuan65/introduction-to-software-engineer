@@ -147,7 +147,10 @@ def get_feature_paths(
     # letting an orchestrator (multi-agent runner, CI matrix) guarantee that no
     # script invocation in the process tree writes .specify/feature.json, even
     # scripts that don't pass no_persist themselves (#4128).
-    no_persist = no_persist or os.environ.get("SPECIFY_FEATURE_NO_PERSIST", "") in ("1", "true")
+    no_persist = no_persist or os.environ.get("SPECIFY_FEATURE_NO_PERSIST", "") in (
+        "1",
+        "true",
+    )
 
     feature_dir_raw = os.environ.get("SPECIFY_FEATURE_DIRECTORY", "")
     if feature_dir_raw:
@@ -198,8 +201,7 @@ _SAFE_COMPONENT_PATTERN = re.compile(r"[a-z0-9-]+")
 
 def _is_safe_component(value: object) -> bool:
     return (
-        isinstance(value, str)
-        and _SAFE_COMPONENT_PATTERN.fullmatch(value) is not None
+        isinstance(value, str) and _SAFE_COMPONENT_PATTERN.fullmatch(value) is not None
     )
 
 
@@ -225,9 +227,11 @@ def _sorted_preset_ids(presets_dir: Path) -> list[str]:
                 for pid, meta in sorted(
                     presets.items(),
                     key=lambda kv: (
-                        _normalize_priority(kv[1].get("priority"))
-                        if isinstance(kv[1], dict)
-                        else 10,
+                        (
+                            _normalize_priority(kv[1].get("priority"))
+                            if isinstance(kv[1], dict)
+                            else 10
+                        ),
                         kv[0],
                     ),
                 )
@@ -275,9 +279,7 @@ def _sorted_extension_ids(extensions_dir: Path) -> list[str]:
                 "'extensions' must be a mapping"
             )
         extensions = raw_extensions
-        registered_ids = {
-            ext_id for ext_id in extensions if isinstance(ext_id, str)
-        }
+        registered_ids = {ext_id for ext_id in extensions if isinstance(ext_id, str)}
 
     ranked: list[tuple[int, str]] = []
     for ext_id, metadata in extensions.items():
@@ -303,9 +305,7 @@ def _sorted_extension_ids(extensions_dir: Path) -> list[str]:
     return [ext_id for _, ext_id in sorted(ranked)]
 
 
-def _conventional_template(
-    base_dir: Path, template_name: str
-) -> Path | None:
+def _conventional_template(base_dir: Path, template_name: str) -> Path | None:
     for candidate in (
         base_dir / "templates" / f"{template_name}.md",
         base_dir / f"{template_name}.md",
@@ -336,9 +336,7 @@ def resolve_template(template_name: str, repo_root: Path) -> Path | None:
     presets_dir = repo_root / ".specify" / "presets"
     if presets_dir.is_dir():
         for preset_id in _sorted_preset_ids(presets_dir):
-            candidate = _conventional_template(
-                presets_dir / preset_id, template_name
-            )
+            candidate = _conventional_template(presets_dir / preset_id, template_name)
             if candidate is not None:
                 return candidate
 
@@ -371,7 +369,9 @@ _VALID_SCRIPT_STRATEGIES = ("replace", "wrap")
 def _section_engine() -> ModuleType:
     path = Path(__file__).with_name("markdown_sections.py")
     if not path.is_file():
-        path = Path(__file__).resolve().parents[2] / "src/specify_cli/markdown_sections.py"
+        path = (
+            Path(__file__).resolve().parents[2] / "src/specify_cli/markdown_sections.py"
+        )
     spec = importlib.util.spec_from_file_location("speckit_markdown_sections", path)
     if spec is None or spec.loader is None:
         raise TemplateResolutionError(f"Could not load section engine: {path}")
@@ -379,7 +379,9 @@ def _section_engine() -> ModuleType:
     try:
         spec.loader.exec_module(module)
     except OSError as exc:
-        raise TemplateResolutionError(f"Could not load section engine: {path}: {exc}") from exc
+        raise TemplateResolutionError(
+            f"Could not load section engine: {path}: {exc}"
+        ) from exc
     return module
 
 
@@ -401,12 +403,12 @@ def _validate_manifest_template_entry(entry: object) -> None:
     if strategy not in _VALID_TEMPLATE_STRATEGIES:
         raise ValueError(f"invalid manifest template strategy '{strategy}'")
     if entry["type"] == "script" and strategy not in _VALID_SCRIPT_STRATEGIES:
-        raise ValueError(
-            f"invalid manifest script strategy '{strategy}'"
-        )
+        raise ValueError(f"invalid manifest script strategy '{strategy}'")
     if strategy == "replace-section" or "selector" in entry:
         _section_engine().validate_section_selector(
-            strategy, entry.get("selector"), present="selector" in entry,
+            strategy,
+            entry.get("selector"),
+            present="selector" in entry,
         )
 
 
@@ -583,7 +585,11 @@ def _preset_template_layer(
     conventional = _conventional_template(preset_dir, template_name)
 
     if not manifest_path.is_file():
-        return (conventional, "replace", None, preset_dir.name) if conventional is not None else None
+        return (
+            (conventional, "replace", None, preset_dir.name)
+            if conventional is not None
+            else None
+        )
 
     yaml = _import_yaml()
     if yaml is None:
@@ -629,7 +635,11 @@ def _preset_template_layer(
             f"Failed to parse preset manifest {manifest_path}: {exc}"
         ) from exc
 
-    return (conventional, "replace", None, preset_dir.name) if conventional is not None else None
+    return (
+        (conventional, "replace", None, preset_dir.name)
+        if conventional is not None
+        else None
+    )
 
 
 def resolve_template_content(template_name: str, repo_root: Path) -> str | None:
@@ -658,8 +668,12 @@ def resolve_template_content(template_name: str, repo_root: Path) -> str | None:
                 elif strategy == "replace-section":
                     try:
                         content = _section_engine().replace_section(
-                            content, layer_content, selector, preset=preset,
-                            contribution=str(path), artifact=template_name,
+                            content,
+                            layer_content,
+                            selector,
+                            preset=preset,
+                            contribution=str(path),
+                            artifact=template_name,
                         )
                     except ValueError as exc:
                         raise TemplateResolutionError(str(exc)) from exc
@@ -674,11 +688,7 @@ def resolve_template_content(template_name: str, repo_root: Path) -> str | None:
         return content
 
     override = (
-        repo_root
-        / ".specify"
-        / "templates"
-        / "overrides"
-        / f"{template_name}.md"
+        repo_root / ".specify" / "templates" / "overrides" / f"{template_name}.md"
     )
     if override.is_file():
         layers.append((override, "replace", None, "project override"))

@@ -33,19 +33,15 @@ def _json_line(payload: object) -> str:
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n"
 
 
-_STOP_WORDS = frozenset(
-    """
+_STOP_WORDS = frozenset("""
     i a an the to for of in on at by with from is are was were be been being
     have has had do does did will would should could can may might must shall
     this that these those my your our their want need add get set
-    """.split()
-)
+    """.split())
 
 _MAX_BRANCH_LENGTH = 244
 _MAX_FEATURE_NUMBER = 2**63 - 1
-_ASCII_LOWER = str.maketrans(
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"
-)
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 
 
 def _int64_from_digits(value: str) -> int | None:
@@ -231,9 +227,11 @@ def _fit_branch_name(feature_num: str, branch_suffix: str) -> str:
         return branch_name
 
     max_suffix_length = _MAX_BRANCH_LENGTH - (len(feature_num) + 1)
-    truncated_suffix = branch_suffix.encode("utf-8")[:max_suffix_length].decode(
-        "utf-8", errors="ignore"
-    ).rstrip("-")
+    truncated_suffix = (
+        branch_suffix.encode("utf-8")[:max_suffix_length]
+        .decode("utf-8", errors="ignore")
+        .rstrip("-")
+    )
     return f"{feature_num}-{truncated_suffix}"
 
 
@@ -408,9 +406,7 @@ def main(argv: list[str] | None = None) -> int:
         needs_spec = not spec_file.is_file()
         if needs_spec:
             try:
-                template_content = resolve_template_content(
-                    "spec-template", repo_root
-                )
+                template_content = resolve_template_content("spec-template", repo_root)
             except TemplateResolutionError as exc:
                 print(f"Error: {exc}", file=sys.stderr)
                 return 1
