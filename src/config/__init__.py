@@ -1,0 +1,1 @@
+"""SmartLib Django project configuration."""

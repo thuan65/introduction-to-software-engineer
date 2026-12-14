@@ -6,7 +6,7 @@ readme = "README.md"
 authors = [
     { name = "Mr_Thuan", email = "nguyenvonhatthuan@gmail.com" }
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "django>=6.1.4",
     "gunicorn>=27.0.1",
