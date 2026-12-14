@@ -1,0 +1,26 @@
+[project]
+name = "smartlib-booking"
+version = "0.1.0"
+description = "SmartLib Booking - Library room reservation system"
+readme = "README.md"
+authors = [
+    { name = "Mr_Thuan", email = "nguyenvonhatthuan@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "django>=6.1.4",
+    "gunicorn>=27.0.1",
+    "psycopg[binary]>=3.3.10",
+    "python-dotenv>=1.2.4",
+    "whitenoise>=6.12.0",
+]
+
+[dependency-groups]
+dev = [
+    "black>=26.12.0",
+    "flake8>=7.5.0",
+    "playwright>=1.66.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "pytest-django>=4.14.0",
+]
