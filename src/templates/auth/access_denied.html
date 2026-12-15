@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Access denied · SmartLib Booking{% endblock %}
+
+{% block content %}
+{% include "auth/_styles.html" %}
+<div class="auth-shell">
+  <aside class="auth-brand">
+    <p class="auth-brand-name">SmartLib Booking</p>
+    <p class="auth-brand-text">Find a study room and book it in a minute.</p>
+  </aside>
+
+  <section class="auth-main">
+    <div class="auth-card">
+      <h1>You can't open this page</h1>
+      <p class="auth-lead">
+        This page is only for library staff, and your account doesn't have librarian access.
+        If you think this is a mistake, ask a librarian.
+      </p>
+
+      <div class="auth-actions">
+        <a class="btn btn-primary" href="/">Go to home</a>
+        <form method="post" action="{% url 'auth:logout' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-secondary">Log out</button>
+        </form>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
