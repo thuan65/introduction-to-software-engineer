@@ -55,6 +55,10 @@ class BookingService:
         purpose: str,
     ) -> Booking:
         """Create a fully validated and atomically persisted booking."""
+        if not student or not room or not start_time or not end_time:
+            raise BookingValidationError("All required booking fields must be provided.")
+        if start_time >= end_time:
+            raise BookingValidationError("End time must be later than start time.")
 
         member_list = list(members)
         self._validate_purpose(purpose)
