@@ -77,4 +77,3 @@ class LogoutView(View):
         """End the session and return to the login page."""
         logout(request)
         return redirect("auth:login")
-        
