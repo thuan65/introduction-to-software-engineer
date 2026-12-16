@@ -1,7 +1,6 @@
 """Authentication views for UC-01."""
 
 from django.conf import settings
-from django.contrib.auth import login, logout
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -10,10 +9,6 @@ from django.views import View
 from smartlib.adapters.auth_adapter import InvalidCredentialsError, UniversityIdPAdapter
 from smartlib.models import User
 from smartlib.services.auth_service import AuthService
-
-# login() needs to know which backend produced the user, because the
-# adapter (not Django's authenticate()) verified the password.
-SESSION_BACKEND = "django.contrib.auth.backends.ModelBackend"
 
 
 def _landing_url(user: User) -> str:
@@ -34,8 +29,9 @@ class LoginView(View):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Show the login form, or skip it when the user is already signed in."""
-        if request.user.is_authenticated:
-            return redirect(_landing_url(request.user))
+        user = getattr(request, "smartlib_user", None)
+        if user is not None:
+            return redirect(_landing_url(user))
         return render(request, self.template_name, {"next": request.GET.get("next", "")})
 
     def post(self, request: HttpRequest) -> HttpResponse:
@@ -55,7 +51,7 @@ class LoginView(View):
             }
             return render(request, self.template_name, context)
 
-        login(request, user, backend=SESSION_BACKEND)  # also rotates the session key
+        self.auth_service.start_session(request.session, user)
         return redirect(self._safe_next(request, next_url) or _landing_url(user))
 
     @staticmethod
@@ -75,5 +71,5 @@ class LogoutView(View):
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """End the session and return to the login page."""
-        logout(request)
+        AuthService.end_session(request.session)
         return redirect("auth:login")
