@@ -1,6 +1,7 @@
 """Authentication and role-access middleware for UC-01.
 
-Place it after SessionMiddleware and AuthenticationMiddleware in MIDDLEWARE.
+Place it after SessionMiddleware in MIDDLEWARE. It sets `request.smartlib_user`
+(a smartlib.models.User or None) for every non-static request.
 """
 
 from collections.abc import Callable
@@ -29,9 +30,10 @@ class AuthAndRBACMiddleware:
         """Accept Django's next-handler dependency for the presentation pipeline."""
         self.get_response = get_response
         self.auth_service = AuthService(UniversityIdPAdapter())
+        self.static_prefix = settings.STATIC_URL or ""
         self.public_prefixes = tuple(
             getattr(settings, "SMARTLIB_PUBLIC_PREFIXES", self.DEFAULT_PUBLIC_PREFIXES)
-        ) + (settings.STATIC_URL,)
+        )
         self.librarian_prefixes = tuple(
             getattr(settings, "SMARTLIB_LIBRARIAN_PREFIXES", self.DEFAULT_LIBRARIAN_PREFIXES)
         )
@@ -40,11 +42,16 @@ class AuthAndRBACMiddleware:
         """Redirect anonymous users to login and block students from librarian areas."""
         path = request.path
 
+        if self.static_prefix and path.startswith(self.static_prefix):
+            return self.get_response(request)
+
+        user = self.auth_service.get_session_user(request.session)
+        request.smartlib_user = user
+
         if path.startswith(self.public_prefixes):
             return self.get_response(request)
 
-        user = request.user
-        if not user.is_authenticated:
+        if user is None:
             return self._redirect_to_login(request)
 
         if path.startswith(self.librarian_prefixes) and not self.auth_service.authorize(
