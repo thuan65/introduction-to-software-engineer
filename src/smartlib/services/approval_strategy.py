@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from smartlib.models import Booking
+from smartlib.models import Booking, Setting
 
 
 class IApprovalStrategy(ABC):
@@ -19,7 +19,7 @@ class ManualApprovalStrategy(IApprovalStrategy):
 
     def initial_status(self, booking: Booking) -> str:
         """Declare pending status selection for UC-03."""
-        ...
+        return Booking.Status.PENDING
 
 
 class FCFSApprovalStrategy(IApprovalStrategy):
@@ -27,4 +27,12 @@ class FCFSApprovalStrategy(IApprovalStrategy):
 
     def initial_status(self, booking: Booking) -> str:
         """Declare initial approval selection subject to BR-05 for UC-12."""
-        ...
+        return Booking.Status.APPROVED
+
+
+def resolve_approval_strategy() -> IApprovalStrategy:
+    """Resolve the configured approval strategy; manual mode is the default."""
+
+    setting = Setting.objects.filter(setting_name="auto_approval_enabled").first()
+    enabled = setting is not None and setting.setting_value.lower() == "true"
+    return FCFSApprovalStrategy() if enabled else ManualApprovalStrategy()

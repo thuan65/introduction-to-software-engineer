@@ -1,4 +1,8 @@
-"""Authentication routes for UC-01."""
+"""Authentication routes for UC-01.
+
+Include in the project urls with:
+    path("auth/", include("smartlib.urls_auth")),
+"""
 
 from django.urls import path
 

@@ -15,6 +15,7 @@ ALLOWED_HOSTS = [
     for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if host.strip()
 ]
+SMARTLIB_MOCK_IDP_PASSWORD = os.getenv("SMARTLIB_MOCK_IDP_PASSWORD", "")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
