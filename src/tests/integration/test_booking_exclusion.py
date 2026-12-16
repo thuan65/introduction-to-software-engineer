@@ -558,7 +558,7 @@ class TestBookingLifecycleAndReview:
         booking.refresh_from_db()
         assert booking.status == Booking.Status.CANCELLED
         assert Notification.objects.filter(booking=booking).count() >= 1
-        
+
         rebooked = service.create_booking(
             student,
             room,
