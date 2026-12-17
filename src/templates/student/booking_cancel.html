@@ -1,0 +1,12 @@
+{% extends "student/base.html" %}
+{% block title %}Cancel booking | SmartLib{% endblock %}
+{% block student_content %}
+<section class="modal-card" data-modal-content aria-labelledby="cancel-heading">
+  <h1 id="cancel-heading">Cancel booking</h1><p>Are you sure you want to cancel this booking?</p>
+  <div class="summary"><strong>Room {{ booking.room.room_number }}</strong><br>Date: {{ booking.start_time|date:"d/m/Y" }} · Time: {{ booking.start_time|time:"H:i" }}–{{ booking.end_time|time:"H:i" }}</div>
+  <p>Cancelling will release this room's time slot.</p>
+  <form method="post" action="{% url 'student:booking-cancel' booking.pk %}">{% csrf_token %}{% include 'student/_errors.html' %}{% include 'student/_field.html' with field=form.reason %}
+    <div class="actions"><a class="button secondary" data-close-modal href="{% url 'student:my-bookings' %}">Keep booking</a><button type="submit">Confirm cancellation</button></div>
+  </form>
+</section>
+{% endblock %}

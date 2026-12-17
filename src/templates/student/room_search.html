@@ -1,0 +1,38 @@
+{% extends "student/base.html" %}
+{% block title %}Find room | SmartLib{% endblock %}
+{% block student_content %}
+<div class="page-heading">
+  <div><h1>Find room</h1><p class="muted">Search for a room that fits your group.</p></div>
+  {% if quota %}<aside class="quota" aria-label="Your booking usage"><strong>{{ quota.date|date:"d M" }}</strong><br>Day: {{ quota.daily|floatformat:"-1" }} / 4 h · Week: {{ quota.weekly|floatformat:"-1" }} / 8 h</aside>{% endif %}
+</div>
+<section class="panel" aria-label="Room search">
+  <form method="get" action="{% url 'student:room-search' %}">
+    {% include 'student/_errors.html' %}
+    <div class="filters">
+      <div class="field">{{ form.date.label_tag }}{{ form.date }}{{ form.date.errors }}</div>
+      <div class="field">{{ form.start_time.label_tag }}{{ form.start_time }}{{ form.start_time.errors }}</div>
+      <div class="field">{{ form.end_time.label_tag }}{{ form.end_time }}{{ form.end_time.errors }}</div>
+      <div class="field">{{ form.capacity.label_tag }}{{ form.capacity }}{{ form.capacity.errors }}</div>
+    </div>
+    <fieldset><legend>Equipment — optional</legend>{{ form.equipment.errors }}<div class="equipment-options">{% for checkbox in form.equipment %}<div>{{ checkbox }}</div>{% empty %}<p>No equipment has been added yet.</p>{% endfor %}</div></fieldset>
+    <button type="submit">Search</button> <a class="button secondary" href="{% url 'student:room-search' %}">Reset</a>
+    <p class="timezone-note">Times follow the library configuration: {% now "T" %}.</p>
+  </form>
+</section>
+<section aria-labelledby="results-heading">
+  <h2 id="results-heading">Available rooms</h2>
+  {% if not searched %}<p>Select a date and time, then press Search.</p>
+  {% elif form.errors %}<p>Please correct the search criteria above.</p>
+  {% else %}<p>{{ rooms|length }} room(s) found.</p>
+  <div class="rooms">
+    {% for room in rooms %}<article class="room">
+      <h3>Room {{ room.room_number }}</h3><span class="badge">Available for selected time</span>
+      <p>Floor {{ room.floor.floor_number }} · Capacity: {{ room.capacity }} people</p>
+      <p>Equipment: {% for item in room.equipment.all %}{{ item.name }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}</p>
+      <div class="room-footer"><span>{{ form.cleaned_data.start_time|time:"H:i" }}–{{ form.cleaned_data.end_time|time:"H:i" }}</span>
+        {% if request.smartlib_user.role == 'STUDENT' %}<a class="button" data-modal-link href="{% url 'student:booking-create' %}?room={{ room.pk }}&amp;date={{ form.cleaned_data.date|date:'Y-m-d' }}&amp;start_time={{ form.cleaned_data.start_time|time:'H:i' }}&amp;end_time={{ form.cleaned_data.end_time|time:'H:i' }}">Book<span class="sr-only"> Room {{ room.room_number }}</span></a>{% endif %}
+      </div>
+    </article>{% empty %}<div class="panel empty-state"><h3>No rooms available</h3><p>No rooms match your search. Try different criteria.</p></div>{% endfor %}
+  </div>{% endif %}
+</section>
+{% endblock %}

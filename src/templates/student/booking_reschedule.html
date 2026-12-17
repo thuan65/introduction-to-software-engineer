@@ -1,0 +1,14 @@
+{% extends "student/base.html" %}
+{% block title %}Reschedule booking | SmartLib{% endblock %}
+{% block student_content %}
+<section class="modal-card" data-modal-content aria-labelledby="reschedule-heading">
+  <h1 id="reschedule-heading">Reschedule booking</h1>
+  <div class="summary"><strong>Room {{ booking.room.room_number }}</strong><br>Current booking: {{ booking.start_time|date:"d/m/Y" }}, {{ booking.start_time|time:"H:i" }}–{{ booking.end_time|time:"H:i" }}</div>
+  <p>Choose a new date and time. Your room and members stay the same.</p><p class="helptext">Opening hours: 08:00–17:00. Maximum duration: 4 hours.</p>
+  <form method="post" action="{% url 'student:booking-reschedule' booking.pk %}">{% csrf_token %}{% include 'student/_errors.html' %}
+    {% include 'student/_field.html' with field=form.date %}
+    <div class="form-grid">{% include 'student/_field.html' with field=form.start_time %}{% include 'student/_field.html' with field=form.end_time %}</div>
+    <div class="actions"><a class="button secondary" data-close-modal href="{% url 'student:my-bookings' %}">Keep current schedule</a><button type="submit">Confirm reschedule</button></div>
+  </form>
+</section>
+{% endblock %}
