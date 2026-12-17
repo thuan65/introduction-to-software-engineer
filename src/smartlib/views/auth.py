@@ -3,6 +3,7 @@
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 
@@ -14,8 +15,12 @@ from smartlib.services.auth_service import AuthService
 def _landing_url(user: User) -> str:
     """Default page after login: SCR-05 for librarians, SCR-02 for students."""
     if user.role == User.Role.LIBRARIAN:
-        return getattr(settings, "SMARTLIB_LIBRARIAN_HOME", "/librarian/requests/")
-    return getattr(settings, "SMARTLIB_STUDENT_HOME", "/rooms/")
+        return getattr(
+            settings,
+            "SMARTLIB_LIBRARIAN_HOME",
+            reverse("librarian:pending-bookings"),
+        )
+    return getattr(settings, "SMARTLIB_STUDENT_HOME", reverse("student:room-search"))
 
 
 class LoginView(View):
