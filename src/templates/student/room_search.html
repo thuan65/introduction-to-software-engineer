@@ -94,8 +94,19 @@
 </style>
 
 <div class="page">
+    {% if messages %}
+        <div role="status">
+            {% for message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
+
     <header>
         <p><strong>SmartLib</strong></p>
+        <p>
+            <a href="{% url 'student:my-bookings' %}">My bookings</a>
+        </p>
         <h1>Find room</h1>
         <p>Choose a time and filter rooms by capacity and equipment.</p>
     </header>
@@ -173,6 +184,13 @@
                                 None
                             {% endfor %}
                         </p>
+
+                        <a
+                            class="reset"
+                            href="{% url 'student:booking-create' %}?room={{ room.pk }}&amp;date={{ form.cleaned_data.date|date:'Y-m-d' }}&amp;start_time={{ form.cleaned_data.start_time|time:'H:i' }}&amp;end_time={{ form.cleaned_data.end_time|time:'H:i' }}"
+                        >
+                            Book
+                        </a>
                     </article>
                 {% empty %}
                     <p>No rooms match your search. Try different criteria.</p>

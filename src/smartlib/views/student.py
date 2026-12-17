@@ -1,15 +1,26 @@
 """Student portal view skeletons for UC-02–UC-06 and UC-10."""
 
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseForbidden
 from django.views import View
+
+from django.contrib import messages
+
+from django.shortcuts import render, redirect
+from django.utils import timezone
 
 from datetime import datetime
 
-from django.shortcuts import render
-from django.utils import timezone
-
-from smartlib.forms_student import RoomSearchForm
+from smartlib.forms_student import RoomSearchForm, BookingCreateForm
 from smartlib.services.room_service import RoomService, RoomValidationError
+
+from smartlib.services.booking_service import (
+    BookingConflictError,
+    BookingService,
+    BookingValidationError,
+    PermissionDeniedError,
+)
+
+from smartlib.models import Student, User
 
 
 class RoomSearchView(View):
@@ -57,19 +68,134 @@ class RoomSearchView(View):
 
 
 class BookingCreateView(View):
-    """Booking submission view delegated to BookingService for UC-03 and BR-01–BR-05."""
+    """Display and submit a student booking request."""
+
+    def dispatch(self, request, *args, **kwargs):
+        """Require an active student profile."""
+        user = getattr(request, "smartlib_user", None)
+
+        if (
+            user is None
+            or not user.is_active
+            or user.role != User.Role.STUDENT
+        ):
+            return HttpResponseForbidden(
+                "Only students can submit booking requests."
+            )
+
+        self.student = Student.objects.select_related("user").filter(
+            user=user
+        ).first()
+
+        if self.student is None:
+            return HttpResponseForbidden(
+                "Your student profile is unavailable."
+            )
+
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Prefill the booking form from room-search criteria."""
+        initial = {
+            key: request.GET[key]
+            for key in ("room", "date", "start_time", "end_time")
+            if key in request.GET
+        }
+
+        return render(
+            request,
+            "student/booking_form.html",
+            {"form": BookingCreateForm(initial=initial)},
+        )
 
     def post(self, request: HttpRequest) -> HttpResponse:
-        """Declare booking submission for UC-03."""
-        ...
+        """Create a booking through BookingService."""
+        form = BookingCreateForm(request.POST)
+
+        if form.is_valid():
+            data = form.cleaned_data
+
+            start_time = timezone.make_aware(
+                datetime.combine(data["date"], data["start_time"])
+            )
+            end_time = timezone.make_aware(
+                datetime.combine(data["date"], data["end_time"])
+            )
+
+            members = list(data["member_codes"])
+
+            if not any(
+                member.pk == self.student.pk for member in members
+            ):
+                members.append(self.student)
+
+            try:
+                booking = BookingService().create_booking(
+                    student=self.student,
+                    room=data["room"],
+                    start_time=start_time,
+                    end_time=end_time,
+                    members=members,
+                    purpose=data["purpose"],
+                )
+            except (
+                BookingValidationError,
+                BookingConflictError,
+                PermissionDeniedError,
+            ) as exc:
+                form.add_error(None, str(exc))
+            else:
+                messages.success(
+                    request,
+                    f"Booking #{booking.pk} submitted. "
+                    f"Status: {booking.get_status_display()}.",
+                )
+                return redirect("student:room-search")
+
+        return render(
+            request,
+            "student/booking_form.html",
+            {"form": form},
+        )
 
 
 class MyBookingsView(View):
-    """Student booking history view for UC-05."""
+    """Display bookings belonging to the current student."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        """Declare the student's booking list response for UC-05."""
-        ...
+        """List bookings where the student is representative or member."""
+        user = getattr(request, "smartlib_user", None)
+
+        if (
+            user is None
+            or not user.is_active
+            or user.role != User.Role.STUDENT
+        ):
+            return HttpResponseForbidden(
+                "Only students can access this page."
+            )
+
+        student = Student.objects.filter(user=user).first()
+
+        if student is None:
+            return HttpResponseForbidden(
+                "Your student profile is unavailable."
+            )
+
+        bookings = BookingService().get_student_bookings(
+            student_id=student.pk
+        )
+        bookings = sorted(
+            bookings,
+            key=lambda booking: booking.start_time,
+            reverse=True,
+        )
+
+        return render(
+            request,
+            "student/my_bookings.html",
+            {"bookings": bookings},
+        )
 
 
 class BookingCancelView(View):
