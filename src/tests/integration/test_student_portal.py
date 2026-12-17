@@ -15,6 +15,7 @@ from smartlib.models import (
     RoomEquipment,
     Student,
     User,
+    Setting,
 )
 from smartlib.services.booking_service import BookingService
 from smartlib.services.auth_service import SESSION_USER_KEY
@@ -496,3 +497,552 @@ def test_tc_23_my_bookings_displays_empty_state(
     assert b"You have no room bookings." in response.content
     assert b"Find a room" in response.content
     assert b"Another student's booking" not in response.content
+
+
+def test_cancel_confirmation_does_not_change_booking(
+    student_client,
+    student,
+    make_list_booking,
+):
+    """Opening confirmation must not cancel the booking."""
+    booking = make_list_booking(student, 8, "Study")
+
+    response = student_client.get(
+        reverse("student:booking-cancel", args=[booking.pk])
+    )
+
+    assert response.status_code == 200
+    assert b"Confirm cancellation" in response.content
+    assert b"csrfmiddlewaretoken" in response.content
+
+    booking.refresh_from_db()
+    assert booking.status == Booking.Status.PENDING
+    assert Notification.objects.count() == 0
+
+
+def test_representative_can_cancel_upcoming_booking(
+    student_client,
+    student,
+    make_list_booking,
+):
+    """Cancel an owned booking, retain membership and create a notification."""
+    booking = make_list_booking(student, 8, "Study")
+    BookingMember.objects.create(
+        booking=booking,
+        student=student,
+    )
+
+    response = student_client.post(
+        reverse("student:booking-cancel", args=[booking.pk]),
+        {"reason": "  Meeting moved online  "},
+        follow=True,
+    )
+
+    assert response.redirect_chain == [
+        (reverse("student:my-bookings"), 302)
+    ]
+
+    booking.refresh_from_db()
+    assert booking.status == Booking.Status.CANCELLED
+    assert booking.status_reason == "Meeting moved online"
+    assert booking.members.filter(pk=student.pk).exists()
+    assert Notification.objects.filter(
+        booking=booking,
+        type=Notification.Type.CANCELLED,
+    ).count() == 1
+
+    message = f"Booking #{booking.pk} cancelled."
+    assert message.encode() in response.content
+
+
+def test_group_member_cannot_cancel_representative_booking(
+    student_client,
+    student,
+    other_student,
+    make_list_booking,
+):
+    """Group membership does not grant cancellation ownership."""
+    booking = make_list_booking(other_student, 8, "Group study")
+    BookingMember.objects.create(
+        booking=booking,
+        student=student,
+    )
+    booking.member_count = 2
+    booking.save(update_fields=["member_count"])
+
+    response = student_client.post(
+        reverse("student:booking-cancel", args=[booking.pk]),
+        {"reason": "Not allowed"},
+    )
+
+    assert response.status_code == 404
+
+    booking.refresh_from_db()
+    assert booking.status == Booking.Status.PENDING
+    assert booking.status_reason is None
+    assert Notification.objects.count() == 0
+
+
+@pytest.mark.parametrize(
+    ("status", "already_started"),
+    [
+        (Booking.Status.CANCELLED, False),
+        (Booking.Status.REJECTED, False),
+        (Booking.Status.PENDING, True),
+    ],
+    ids=["already-cancelled", "rejected", "already-started"],
+)
+def test_ineligible_booking_cannot_be_cancelled(
+    student_client,
+    student,
+    make_list_booking,
+    status,
+    already_started,
+):
+    """Reject cancellation after the booking becomes ineligible."""
+    booking = make_list_booking(student, 8, "Study")
+    booking.status = status
+
+    if already_started:
+        booking.start_time = timezone.now() - timedelta(hours=1)
+        booking.end_time = timezone.now() + timedelta(hours=1)
+
+    booking.save()
+
+    response = student_client.post(
+        reverse("student:booking-cancel", args=[booking.pk]),
+        {"reason": "Cancellation attempt"},
+        follow=True,
+    )
+
+    assert response.redirect_chain == [
+        (reverse("student:my-bookings"), 302)
+    ]
+
+    booking.refresh_from_db()
+    assert booking.status == status
+    assert booking.status_reason is None
+    assert Notification.objects.count() == 0
+    assert (
+        b"You are not allowed to cancel this booking."
+        in response.content
+    )
+
+
+@pytest.mark.parametrize(
+    ("auto_approval", "expected_status"),
+    [
+        ("false", Booking.Status.PENDING),
+        ("true", Booking.Status.APPROVED),
+    ],
+)
+def test_reschedule_updates_existing_booking(
+    student_client,
+    student,
+    make_list_booking,
+    booking_payload,
+    auto_approval,
+    expected_status,
+):
+    """Update the same booking and retain its room and members."""
+    Setting.objects.update_or_create(
+        setting_name="auto_approval_enabled",
+        defaults={"setting_value": auto_approval},
+    )
+
+    booking = make_list_booking(student, 8, "Study")
+    booking.status = Booking.Status.APPROVED
+    booking.reviewed_at = timezone.now()
+    booking.save()
+
+    BookingMember.objects.create(
+        booking=booking,
+        student=student,
+    )
+    original_pk = booking.pk
+    original_room_id = booking.room_id
+
+    response = student_client.post(
+        reverse("student:booking-reschedule", args=[booking.pk]),
+        {
+            "date": booking_payload["date"],
+            "start_time": "14:00",
+            "end_time": "16:00",
+        },
+        follow=True,
+    )
+
+    assert response.redirect_chain == [
+        (reverse("student:my-bookings"), 302)
+    ]
+
+    booking.refresh_from_db()
+
+    expected_start = timezone.make_aware(
+        datetime.strptime(
+            f"{booking_payload['date']} 14:00",
+            "%Y-%m-%d %H:%M",
+        )
+    )
+
+    assert Booking.objects.count() == 1
+    assert booking.pk == original_pk
+    assert booking.room_id == original_room_id
+    assert booking.representative_id == student.pk
+    assert booking.purpose == "Study"
+    assert booking.member_count == 1
+    assert booking.start_time == expected_start
+    assert booking.end_time == expected_start + timedelta(hours=2)
+    assert booking.status == expected_status
+    assert booking.reviewed_at is None
+    assert booking.reviewed_by_id is None
+    assert set(
+        booking.members.values_list("pk", flat=True)
+    ) == {student.pk}
+
+    assert Notification.objects.filter(
+        booking=booking,
+        type=Notification.Type.SUBMITTED,
+    ).count() == 1
+
+    assert f"Booking #{booking.pk} rescheduled.".encode() in response.content
+
+
+def test_reschedule_conflict_preserves_original_booking(
+    student_client,
+    student,
+    other_student,
+    make_list_booking,
+    booking_payload,
+):
+    """Keep the original schedule when the new interval conflicts."""
+    booking = make_list_booking(student, 8, "My booking")
+    make_list_booking(other_student, 12, "Another booking")
+
+    original_start = booking.start_time
+    original_end = booking.end_time
+
+    response = student_client.post(
+        reverse("student:booking-reschedule", args=[booking.pk]),
+        {
+            "date": booking_payload["date"],
+            "start_time": "12:00",
+            "end_time": "14:00",
+        },
+    )
+
+    assert response.status_code == 200
+    assert (
+        "The selected time slot conflicts with an existing reservation."
+        in response.context["form"].non_field_errors()
+    )
+
+    booking.refresh_from_db()
+    assert booking.start_time == original_start
+    assert booking.end_time == original_end
+    assert booking.status == Booking.Status.PENDING
+    assert Booking.objects.count() == 2
+    assert Notification.objects.count() == 0
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "message"),
+    [
+        ("08:00", "13:00", "Maximum session duration is 4 hours."),
+        (
+            "07:00",
+            "09:00",
+            "Bookings are only allowed within official library operating "
+            "hours (08:00–17:00).",
+        ),
+    ],
+    ids=["duration-over-limit", "outside-opening-hours"],
+)
+def test_invalid_reschedule_preserves_original_booking(
+    student_client,
+    student,
+    make_list_booking,
+    booking_payload,
+    start,
+    end,
+    message,
+):
+    """Display service errors without changing the old interval."""
+    booking = make_list_booking(student, 8, "Study")
+    original_start = booking.start_time
+    original_end = booking.end_time
+
+    response = student_client.post(
+        reverse("student:booking-reschedule", args=[booking.pk]),
+        {
+            "date": booking_payload["date"],
+            "start_time": start,
+            "end_time": end,
+        },
+    )
+
+    assert response.status_code == 200
+    assert message in response.context["form"].non_field_errors()
+
+    booking.refresh_from_db()
+    assert booking.start_time == original_start
+    assert booking.end_time == original_end
+    assert Notification.objects.count() == 0
+
+
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_member_cannot_reschedule_another_representative_booking(
+    student_client,
+    student,
+    other_student,
+    make_list_booking,
+    booking_payload,
+    method,
+):
+    """Only the representative may access the rescheduling operation."""
+    booking = make_list_booking(other_student, 8, "Group booking")
+    BookingMember.objects.create(
+        booking=booking,
+        student=student,
+    )
+    booking.member_count = 2
+    booking.save(update_fields=["member_count"])
+    original_start = booking.start_time
+
+    response = getattr(student_client, method)(
+        reverse("student:booking-reschedule", args=[booking.pk]),
+        {
+            "date": booking_payload["date"],
+            "start_time": "14:00",
+            "end_time": "16:00",
+        },
+    )
+
+    assert response.status_code == 404
+
+    booking.refresh_from_db()
+    assert booking.start_time == original_start
+    assert booking.status == Booking.Status.PENDING
+    assert Notification.objects.count() == 0
+
+
+@pytest.mark.parametrize(
+    ("status", "already_started"),
+    [
+        (Booking.Status.CANCELLED, False),
+        (Booking.Status.REJECTED, False),
+        (Booking.Status.PENDING, True),
+    ],
+    ids=["cancelled", "rejected", "already-started"],
+)
+def test_ineligible_booking_cannot_be_rescheduled(
+    student_client,
+    student,
+    make_list_booking,
+    booking_payload,
+    status,
+    already_started,
+):
+    """Reject changes to terminal or already-started bookings."""
+    booking = make_list_booking(student, 8, "Study")
+    booking.status = status
+
+    if already_started:
+        booking.start_time = timezone.now() - timedelta(hours=1)
+        booking.end_time = timezone.now() + timedelta(hours=1)
+
+    booking.save()
+    original_start = booking.start_time
+    original_end = booking.end_time
+
+    response = student_client.post(
+        reverse("student:booking-reschedule", args=[booking.pk]),
+        {
+            "date": booking_payload["date"],
+            "start_time": "14:00",
+            "end_time": "16:00",
+        },
+    )
+
+    assert response.status_code == 200
+    assert (
+        "You are not allowed to reschedule this booking."
+        in response.context["form"].non_field_errors()
+    )
+
+    booking.refresh_from_db()
+    assert booking.start_time == original_start
+    assert booking.end_time == original_end
+    assert booking.status == status
+    assert Notification.objects.count() == 0
+
+
+def test_booking_confirmation_shows_selected_room_and_representative(
+    student_client, student, room, booking_payload
+):
+    """The modal source identifies the chosen room and authenticated representative."""
+    response = student_client.get(reverse("student:booking-create"), booking_payload)
+
+    assert response.status_code == 200
+    assert response.context["selected_room"] == room
+    assert b'data-modal-content' in response.content
+    assert b'<input type="hidden" name="room"' in response.content
+    assert student.student_code.encode() in response.content
+    assert b'readonly' in response.content
+    assert Booking.objects.count() == 0
+
+
+def test_modal_booking_redirect_keeps_success_message(student_client, booking_payload):
+    """AJAX submission returns a target; only the actual navigation consumes messages."""
+    response = student_client.post(
+        reverse("student:booking-create"), booking_payload,
+        HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+    )
+    assert response.status_code == 200
+    assert response.json() == {"redirect": reverse("student:room-search")}
+    booking = Booking.objects.get()
+    landing = student_client.get(response.json()["redirect"])
+    assert f"Booking #{booking.pk} submitted.".encode() in landing.content
+
+
+def test_modal_booking_error_retains_input(student_client, other_student, booking_payload):
+    """Validation errors return HTML for the open modal without dropping member input."""
+    payload = {**booking_payload, "member_codes": other_student.student_code, "purpose": ""}
+    response = student_client.post(
+        reverse("student:booking-create"), payload, HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+    )
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith("text/html")
+    assert response.context["form"].errors["purpose"]
+    assert response.context["form"]["member_codes"].value() == other_student.student_code
+    assert b'role="alert"' in response.content
+    assert b'data-modal-content' in response.content
+    assert Booking.objects.count() == 0
+
+
+@pytest.mark.parametrize("operation", ["cancel", "reschedule"])
+def test_modal_booking_action_returns_navigation_target(
+    student_client, student, make_list_booking, booking_payload, operation
+):
+    """Both booking actions support the modal transport and retain success feedback."""
+    booking = make_list_booking(student, 8, "Study")
+    if operation == "cancel":
+        payload = {"reason": "Moved online"}
+    else:
+        payload = {"date": booking_payload["date"], "start_time": "14:00", "end_time": "16:00"}
+    response = student_client.post(
+        reverse(f"student:booking-{operation}", args=[booking.pk]), payload,
+        HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+    )
+    assert response.status_code == 200
+    assert response.json() == {"redirect": reverse("student:my-bookings")}
+    landing = student_client.get(response.json()["redirect"])
+    expected = "cancelled" if operation == "cancel" else "rescheduled"
+    assert f"Booking #{booking.pk} {expected}.".encode() in landing.content
+
+
+@pytest.mark.parametrize("category", ["all", "upcoming", "completed", "cancelled", "rejected"])
+def test_personal_booking_status_filters(
+    student_client, student, make_list_booking, category
+):
+    """Keep every state reachable, including library cancellations and rejected requests."""
+    statuses = [Booking.Status.COMPLETED, Booking.Status.CANCELLED,
+                Booking.Status.CANCELLED_BY_LIBRARY, Booking.Status.REJECTED,
+                Booking.Status.PENDING, Booking.Status.APPROVED]
+    records = {}
+    for status in statuses:
+        booking = make_list_booking(
+            student, 10 if status == Booking.Status.APPROVED else 8, status,
+        )
+        booking.status = status
+        booking.save(update_fields=["status"])
+        records[status] = booking.pk
+    expected_statuses = {
+        "all": statuses,
+        "upcoming": [Booking.Status.PENDING, Booking.Status.APPROVED],
+        "completed": [Booking.Status.COMPLETED],
+        "cancelled": [Booking.Status.CANCELLED, Booking.Status.CANCELLED_BY_LIBRARY],
+        "rejected": [Booking.Status.REJECTED],
+    }
+    response = student_client.get(reverse("student:my-bookings"), {"status": category})
+    assert response.status_code == 200
+    assert response.context["selected_status"] == category
+    assert {booking.pk for booking in response.context["bookings"]} == {
+        records[status] for status in expected_statuses[category]
+    }
+    if category == "cancelled":
+        assert b"Cancelled by library" in response.content
+
+
+def test_search_displays_usage_without_counting_rejected_bookings(
+    student_client, student, make_list_booking, booking_payload
+):
+    """Quota display counts each relevant booking once and excludes rejected requests."""
+    completed = make_list_booking(student, 8, "Completed")
+    completed.status = Booking.Status.COMPLETED
+    completed.save(update_fields=["status"])
+    rejected = make_list_booking(student, 8, "Rejected")
+    rejected.status = Booking.Status.REJECTED
+    rejected.save(update_fields=["status"])
+    pending = make_list_booking(student, 10, "Pending")
+    BookingMember.objects.create(booking=pending, student=student)
+
+    response = student_client.get(reverse("student:room-search"), {
+        "date": booking_payload["date"], "start_time": "14:00", "end_time": "16:00",
+    })
+    assert response.status_code == 200
+    assert response.context["quota"]["daily"] == 4
+    assert response.context["quota"]["weekly"] == 4
+
+
+def test_booking_submission_enforces_csrf(student, booking_payload):
+    """The JavaScript transport must not bypass the normal CSRF boundary."""
+    from django.test import Client
+
+    client = Client(enforce_csrf_checks=True)
+    session = client.session
+    session[SESSION_USER_KEY] = student.pk
+    session.save()
+    client.get(reverse("student:booking-create"), booking_payload)
+    rejected = client.post(
+        reverse("student:booking-create"), booking_payload,
+        HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+    )
+    assert rejected.status_code == 403
+    assert Booking.objects.count() == 0
+    accepted = client.post(
+        reverse("student:booking-create"), booking_payload,
+        HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value,
+    )
+    assert accepted.status_code == 200
+    assert accepted.json() == {"redirect": reverse("student:room-search")}
+    assert Booking.objects.count() == 1
+
+
+@pytest.mark.parametrize(("start", "end"), [("07:59", "09:00"), ("16:00", "17:01")])
+def test_search_rejects_intervals_outside_opening_hours(
+    student_client, booking_payload, start, end
+):
+    """Do not advertise availability outside the shared library operating policy."""
+    response = student_client.get(reverse("student:room-search"), {
+        "date": booking_payload["date"], "start_time": start, "end_time": end,
+    })
+    assert response.status_code == 200
+    assert response.context["form"].non_field_errors()
+    assert response.context["rooms"] == []
+
+
+def test_reschedule_form_prefills_iso_date_and_minute_precision(
+    student_client, student, make_list_booking, booking_payload
+):
+    """Native date/time controls receive unambiguous values on initial display."""
+    booking = make_list_booking(student, 8, "Study")
+    response = student_client.get(
+        reverse("student:booking-reschedule", args=[booking.pk])
+    )
+    assert response.status_code == 200
+    assert f'value="{booking_payload["date"]}"'.encode() in response.content
+    assert b'value="08:00"' in response.content
+    assert b'value="10:00"' in response.content
+    assert Booking.objects.get(pk=booking.pk).start_time == booking.start_time

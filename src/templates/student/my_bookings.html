@@ -1,109 +1,16 @@
-{% extends "base.html" %}
-
+{% extends "student/base.html" %}
 {% block title %}My bookings | SmartLib{% endblock %}
-
-{% block content %}
-<style>
-    body {
-        margin: 0;
-        background: #f5f5f5;
-        color: #202020;
-        font-family: Arial, sans-serif;
-        line-height: 1.5;
-    }
-
-    .page {
-        max-width: 1000px;
-        margin: 0 auto;
-        padding: 24px;
-    }
-
-    nav {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 20px;
-        align-items: center;
-    }
-
-    a {
-        color: #202020;
-    }
-
-    .booking {
-        margin: 16px 0;
-        padding: 20px;
-        background: #fff;
-        border: 1px solid #aaa;
-        border-radius: 8px;
-    }
-
-    .booking h2 {
-        margin-top: 0;
-    }
-
-    .status {
-        display: inline-block;
-        padding: 4px 10px;
-        border: 1px solid #666;
-        border-radius: 4px;
-    }
-
-    :focus-visible {
-        outline: 3px solid #202020;
-        outline-offset: 3px;
-    }
-</style>
-
-<div class="page">
-    <nav aria-label="Main navigation">
-        <strong>SmartLib</strong>
-        <a href="{% url 'student:room-search' %}">Find room</a>
-        <a href="{% url 'student:my-bookings' %}" aria-current="page">
-            My bookings
-        </a>
-    </nav>
-
-    <h1>My bookings</h1>
-    <p>Bookings where you are the representative or a group member.</p>
-
-    {% if messages %}
-        <div role="status">
-            {% for message in messages %}
-                <p>{{ message }}</p>
-            {% endfor %}
-        </div>
-    {% endif %}
-
-    {% for booking in bookings %}
-        <article class="booking">
-            <h2>Room {{ booking.room.room_number }}</h2>
-
-            <p class="status">{{ booking.get_status_display }}</p>
-
-            <p>Booking ID: #{{ booking.pk }}</p>
-            <p>Date: {{ booking.start_time|date:"d/m/Y" }}</p>
-            <p>
-                Time:
-                {{ booking.start_time|time:"H:i" }}
-                –
-                {{ booking.end_time|time:"H:i" }}
-            </p>
-            <p>Members: {{ booking.member_count }}</p>
-            <p>Representative: {{ booking.representative.full_name }}</p>
-            <p>Purpose: {{ booking.purpose|default:"Not provided" }}</p>
-
-            {% if booking.status_reason %}
-                <p>Reason: {{ booking.status_reason }}</p>
-            {% endif %}
-        </article>
-    {% empty %}
-        <section class="booking">
-            <h2>No bookings yet</h2>
-            <p>You have no room bookings.</p>
-            <a href="{% url 'student:room-search' %}">
-                Find a room
-            </a>
-        </section>
-    {% endfor %}
-</div>
+{% block student_content %}
+<h1>My bookings</h1><p class="muted">Bookings where you are the representative or a group member.</p>
+<nav class="tabs" aria-label="Booking status filters">{% for key, label in categories %}<a href="?status={{ key }}" {% if selected_status == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+{% for booking in bookings %}
+<article class="booking">
+  <div class="booking-header"><h2>Room {{ booking.room.room_number }}</h2><span class="badge">{{ booking.get_status_display }}</span></div>
+  <div class="booking-meta"><p>Date: {{ booking.start_time|date:"d/m/Y" }}</p><p>Time: {{ booking.start_time|time:"H:i" }}–{{ booking.end_time|time:"H:i" }}</p><p>Members: {{ booking.member_count }}</p></div>
+  <p>Booking ID: #{{ booking.pk }} · Representative: {{ booking.representative.full_name }}</p>
+  <p>Purpose: {{ booking.purpose|default:"Not provided" }}</p>
+  {% if booking.status_reason %}<p>Reason: {{ booking.status_reason }}</p>{% endif %}
+  {% if booking.can_cancel %}<div class="actions"><a class="button secondary" data-modal-link href="{% url 'student:booking-reschedule' booking.pk %}">Reschedule</a><a class="button secondary" data-modal-link href="{% url 'student:booking-cancel' booking.pk %}">Cancel booking</a></div>{% endif %}
+</article>
+{% empty %}<section class="panel empty-state"><h2>{% if selected_status == 'all' %}No bookings yet{% else %}No bookings in this category{% endif %}</h2><p>{% if selected_status == 'all' %}You have no room bookings.{% else %}Choose another category to view your other bookings.{% endif %}</p><a href="{% url 'student:room-search' %}">Find a room</a></section>{% endfor %}
 {% endblock %}

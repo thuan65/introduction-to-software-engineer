@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'student/portal.css' %}">
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="{% url 'student:room-search' %}">▣ SmartLib</a>
+    <nav aria-label="Main navigation">
+      <a href="{% url 'student:room-search' %}" {% if request.resolver_match.url_name == 'room-search' %}aria-current="page"{% endif %}>Find room</a>
+      {% if request.smartlib_user.role == 'STUDENT' %}<a href="{% url 'student:my-bookings' %}" {% if request.resolver_match.url_name == 'my-bookings' %}aria-current="page"{% endif %}>My bookings</a>{% endif %}
+    </nav>
+    <div class="account">
+      <span>{{ request.smartlib_user.full_name }}</span>
+      <form method="post" action="{% url 'auth:logout' %}">{% csrf_token %}<button class="link-button" type="submit">Log out</button></form>
+    </div>
+  </div>
+</header>
+<div class="portal-page">
+  {% if messages %}<div class="messages" role="status">{% for message in messages %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
+  {% block student_content %}{% endblock %}
+</div>
+<dialog id="booking-dialog" aria-label="Booking form">
+  <button type="button" class="dialog-close" data-dialog-close aria-label="Close dialog">×</button>
+  <div id="dialog-content"></div>
+</dialog>
+<footer class="site-footer">SmartLib · Library opening hours 08:00–17:00</footer>
+<script src="{% static 'student/portal.js' %}" defer></script>
+{% endblock %}
