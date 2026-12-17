@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block title %}Find room | SmartLib{% endblock %}
+
+{% block content %}
+<style>
+    body {
+        margin: 0;
+        background: #f5f5f5;
+        color: #202020;
+        font-family: Arial, sans-serif;
+        line-height: 1.5;
+    }
+
+    .page {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 24px;
+    }
+
+    .panel,
+    .room {
+        background: #fff;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 20px;
+    }
+
+    .filters,
+    .rooms {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 20px;
+    }
+
+    .field label {
+        display: block;
+        font-weight: bold;
+        margin-bottom: 6px;
+    }
+
+    .field input {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #666;
+        border-radius: 4px;
+        font: inherit;
+    }
+
+    fieldset {
+        margin: 20px 0;
+        border: 1px solid #aaa;
+    }
+
+    legend {
+        font-weight: bold;
+    }
+
+    button,
+    .reset {
+        display: inline-block;
+        padding: 10px 18px;
+        border: 1px solid #202020;
+        border-radius: 4px;
+        font: inherit;
+    }
+
+    button {
+        background: #202020;
+        color: #fff;
+        cursor: pointer;
+    }
+
+    .reset {
+        background: #fff;
+        color: #202020;
+        text-decoration: none;
+    }
+
+    :focus-visible {
+        outline: 3px solid #202020;
+        outline-offset: 3px;
+    }
+
+    .errorlist {
+        color: #a11919;
+        padding-left: 20px;
+    }
+
+    .room h3 {
+        margin-top: 0;
+    }
+</style>
+
+<div class="page">
+    <header>
+        <p><strong>SmartLib</strong></p>
+        <h1>Find room</h1>
+        <p>Choose a time and filter rooms by capacity and equipment.</p>
+    </header>
+
+    <section class="panel" aria-label="Room search">
+        <form method="get" action="{% url 'student:room-search' %}">
+            {{ form.non_field_errors }}
+
+            <div class="filters">
+                <div class="field">
+                    {{ form.date.label_tag }}
+                    {{ form.date }}
+                    {{ form.date.errors }}
+                </div>
+
+                <div class="field">
+                    {{ form.start_time.label_tag }}
+                    {{ form.start_time }}
+                    {{ form.start_time.errors }}
+                </div>
+
+                <div class="field">
+                    {{ form.end_time.label_tag }}
+                    {{ form.end_time }}
+                    {{ form.end_time.errors }}
+                </div>
+
+                <div class="field">
+                    {{ form.capacity.label_tag }}
+                    {{ form.capacity }}
+                    {{ form.capacity.errors }}
+                </div>
+            </div>
+
+            <fieldset>
+                <legend>Equipment — optional</legend>
+                {{ form.equipment.errors }}
+
+                {% for checkbox in form.equipment %}
+                    <div>{{ checkbox }}</div>
+                {% empty %}
+                    <p>No equipment has been added yet.</p>
+                {% endfor %}
+            </fieldset>
+
+            <button type="submit">Search</button>
+            <a class="reset" href="{% url 'student:room-search' %}">
+                Reset
+            </a>
+        </form>
+    </section>
+
+    <section aria-labelledby="results-heading">
+        <h2 id="results-heading">Available rooms</h2>
+
+        {% if not searched %}
+            <p>Select a date and time, then press Search.</p>
+        {% elif form.errors %}
+            <p>Please correct the search criteria above.</p>
+        {% else %}
+            <p>{{ rooms|length }} room(s) found.</p>
+
+            <div class="rooms">
+                {% for room in rooms %}
+                    <article class="room">
+                        <h3>Room {{ room.room_number }}</h3>
+                        <p>Floor: {{ room.floor.floor_number }}</p>
+                        <p>Capacity: {{ room.capacity }} people</p>
+
+                        <p>
+                            Equipment:
+                            {% for item in room.equipment.all %}
+                                {{ item.name }}{% if not forloop.last %}, {% endif %}
+                            {% empty %}
+                                None
+                            {% endfor %}
+                        </p>
+                    </article>
+                {% empty %}
+                    <p>No rooms match your search. Try different criteria.</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

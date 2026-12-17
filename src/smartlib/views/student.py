@@ -3,13 +3,57 @@
 from django.http import HttpRequest, HttpResponse
 from django.views import View
 
+from datetime import datetime
+
+from django.shortcuts import render
+from django.utils import timezone
+
+from smartlib.forms_student import RoomSearchForm
+from smartlib.services.room_service import RoomService, RoomValidationError
+
 
 class RoomSearchView(View):
-    """Room search view delegated to RoomService for UC-02 and BR-04–BR-05."""
+    """Display the room-search form and available rooms."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        """Declare the available-room search response for UC-02."""
-        ...
+        """Validate search input and delegate availability to RoomService."""
+        searched = bool(request.GET)
+        form = RoomSearchForm(request.GET if searched else None)
+        rooms = []
+
+        if searched and form.is_valid():
+            data = form.cleaned_data
+
+            start_time = timezone.make_aware(
+                datetime.combine(data["date"], data["start_time"])
+            )
+            end_time = timezone.make_aware(
+                datetime.combine(data["date"], data["end_time"])
+            )
+
+            equipment_ids = list(
+                data["equipment"].values_list("equipment_id", flat=True)
+            )
+
+            try:
+                rooms = RoomService().search_available_rooms(
+                    start_time=start_time,
+                    end_time=end_time,
+                    capacity=data["capacity"] or 1,
+                    equipment_ids=equipment_ids,
+                )
+            except RoomValidationError as exc:
+                form.add_error(None, str(exc))
+
+        return render(
+            request,
+            "student/room_search.html",
+            {
+                "form": form,
+                "rooms": rooms,
+                "searched": searched,
+            },
+        )
 
 
 class BookingCreateView(View):
