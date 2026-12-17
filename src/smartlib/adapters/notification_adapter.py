@@ -2,6 +2,9 @@
 
 from abc import ABC, abstractmethod
 
+from django.conf import settings
+from django.core.mail import send_mail
+
 from smartlib.models import Booking, Notification
 
 
@@ -21,7 +24,7 @@ class INotificationSender(ABC):
 
 
 class EmailNotificationSender(INotificationSender):
-    """Email outbox adapter declaration for UC-03, UC-06, UC-07, UC-09, and UC-13."""
+    """Email outbox adapter implementation for UC-03, UC-06, UC-07, UC-09, and UC-13."""
 
     def enqueue(
         self,
@@ -30,17 +33,45 @@ class EmailNotificationSender(INotificationSender):
         message: str,
         booking: Booking | None = None,
     ) -> Notification:
-        """Declare persistence of an email outbox record for UC-13 and BR-06."""
-        ...
+        """Persist a NOT_SENT email outbox record inside the active transaction."""
+        return Notification.objects.create(
+            booking=booking,
+            recipient_email=recipient_email,
+            type=notification_type,
+            message=message,
+            status=Notification.Status.NOT_SENT,
+        )
 
     def send(self, notification: Notification) -> None:
-        """Declare email delivery for UC-13 without performing external I/O here."""
-        ...
+        """Deliver one notification email via Django's configured email backend."""
+        from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@smartlib.edu")
+        subject = f"[SmartLib] Booking Notification: {notification.get_type_display()}"
+        send_mail(
+            subject=subject,
+            message=notification.message,
+            from_email=from_email,
+            recipient_list=[notification.recipient_email],
+            fail_silently=False,
+        )
 
 
 class EmailOutboxWorker:
-    """Background outbox worker contract for UC-13 and maintenance notifications under BR-06."""
+    """Background outbox worker for UC-13 and maintenance notifications under BR-06."""
+
+    def __init__(self, sender: EmailNotificationSender | None = None) -> None:
+        """Initialize the worker with an email sender implementation."""
+        self.sender = sender or EmailNotificationSender()
 
     def run_once(self) -> int:
-        """Declare one outbox polling and dispatch cycle for UC-13."""
-        ...
+        """Poll pending outbox records, dispatch them, and mark them as SENT."""
+        pending_notifications = Notification.objects.filter(
+            status=Notification.Status.NOT_SENT
+        ).order_by("created_at")
+
+        sent_count = 0
+        for notification in pending_notifications:
+            self.sender.send(notification)
+            notification.status = Notification.Status.SENT
+            notification.save(update_fields=["status"])
+            sent_count += 1
+        return sent_count

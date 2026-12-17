@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Pending Booking Requests - SmartLib{% endblock %}
+
+{% block content %}
+<section>
+  <nav>
+    <a href="{% url 'librarian:pending-bookings' %}">Pending Requests</a> |
+    <a href="{% url 'librarian:room-inventory' %}">Room Inventory & Maintenance</a>
+  </nav>
+
+  <h1>Pending Booking Requests</h1>
+
+  {% if messages %}
+    <ul>
+      {% for message in messages %}
+        <li class="message {{ message.tags }}">{{ message }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <form method="post" action="{% url 'librarian:approval-mode' %}">
+    {% csrf_token %}
+    <label>
+      <input
+        type="checkbox"
+        name="auto_approval_enabled"
+        value="true"
+        {% if auto_approval_enabled %}checked{% endif %}
+      >
+      Enable FCFS Auto-Approval Mode
+    </label>
+    <button type="submit">Save Approval Mode</button>
+  </form>
+
+  <hr>
+
+  {% if pending_bookings %}
+    <table border="1" cellpadding="6" cellspacing="0">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Room</th>
+          <th>Representative</th>
+          <th>Time Slot</th>
+          <th>Members</th>
+          <th>Purpose</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for booking in pending_bookings %}
+          <tr>
+            <td>#{{ booking.booking_id }}</td>
+            <td>Room {{ booking.room.room_number }} (Floor {{ booking.room.floor_id }})</td>
+            <td>{{ booking.representative.full_name }} ({{ booking.representative.email }})</td>
+            <td>{{ booking.start_time|date:"Y-m-d H:i" }} – {{ booking.end_time|date:"H:i" }}</td>
+            <td>{{ booking.member_count }}</td>
+            <td>{{ booking.purpose|default:"-" }}</td>
+            <td>
+              <form method="post" action="{% url 'librarian:booking-review' booking.booking_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="approve">
+                <button type="submit">Approve</button>
+              </form>
+              <form method="post" action="{% url 'librarian:booking-review' booking.booking_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="reject">
+                <input type="text" name="reason" placeholder="Rejection reason" required>
+                <button type="submit">Reject</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No pending booking requests.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -7,6 +7,8 @@ from smartlib.views.librarian import (
     BookingReviewView,
     MaintenanceView,
     PendingBookingQueueView,
+    RoomDeleteView,
+    RoomDisableView,
     RoomInventoryView,
 )
 
@@ -23,6 +25,16 @@ urlpatterns = [
     ),
     path("approval-mode/", ApprovalModeView.as_view(), name="approval-mode"),
     path("rooms/", RoomInventoryView.as_view(), name="room-inventory"),
+    path(
+        "rooms/<int:room_id>/disable/",
+        RoomDisableView.as_view(),
+        name="room-disable",
+    ),
+    path(
+        "rooms/<int:room_id>/delete/",
+        RoomDeleteView.as_view(),
+        name="room-delete",
+    ),
     path(
         "rooms/<int:room_id>/maintenance/",
         MaintenanceView.as_view(),

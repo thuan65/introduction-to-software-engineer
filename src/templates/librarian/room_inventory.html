@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Room Inventory & Maintenance - SmartLib{% endblock %}
+
+{% block content %}
+<section>
+  <nav>
+    <a href="{% url 'librarian:pending-bookings' %}">Pending Requests</a> |
+    <a href="{% url 'librarian:room-inventory' %}">Room Inventory & Maintenance</a>
+  </nav>
+
+  <h1>Room Inventory & Maintenance Management</h1>
+
+  {% if messages %}
+    <ul>
+      {% for message in messages %}
+        <li class="message {{ message.tags }}">{{ message }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <h2>Add / Update Room Profile</h2>
+  <form method="post" action="{% url 'librarian:room-inventory' %}">
+    {% csrf_token %}
+    <input type="hidden" name="room_id" value="">
+    <div>
+      <label>Floor: <input type="number" name="floor_number" required></label>
+      <label>Room Number: <input type="text" name="room_number" maxlength="10" required></label>
+      <label>Capacity: <input type="number" name="capacity" min="1" required></label>
+      <label>Status:
+        <select name="status">
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Inactive</option>
+        </select>
+      </label>
+    </div>
+    <div>
+      <label>Description: <input type="text" name="description"></label>
+      <label>Photo URL: <input type="url" name="photo_url"></label>
+    </div>
+    {% if equipments %}
+      <div>
+        <strong>Equipment:</strong>
+        {% for eq in equipments %}
+          <label>
+            <input type="checkbox" name="equipment_ids" value="{{ eq.equipment_id }}">
+            {{ eq.name }}
+          </label>
+        {% endfor %}
+      </div>
+    {% endif %}
+    <button type="submit">Save Room</button>
+  </form>
+
+  <hr>
+
+  <h2>Study Rooms</h2>
+  {% if rooms %}
+    <table border="1" cellpadding="6" cellspacing="0">
+      <thead>
+        <tr>
+          <th>Room</th>
+          <th>Floor</th>
+          <th>Capacity</th>
+          <th>Status</th>
+          <th>Equipment</th>
+          <th>Actions</th>
+          <th>Schedule Maintenance (BR-06)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for room in rooms %}
+          <tr>
+            <td>{{ room.room_number }}</td>
+            <td>{{ room.floor_id }}</td>
+            <td>{{ room.capacity }}</td>
+            <td>{{ room.status }}</td>
+            <td>
+              {% for eq in room.equipment.all %}
+                {{ eq.name }}{% if not forloop.last %}, {% endif %}
+              {% empty %}
+                -
+              {% endfor %}
+            </td>
+            <td>
+              {% if room.status == "ACTIVE" %}
+                <form method="post" action="{% url 'librarian:room-disable' room.room_id %}">
+                  {% csrf_token %}
+                  <button type="submit">Disable</button>
+                </form>
+              {% endif %}
+              <form method="post" action="{% url 'librarian:room-delete' room.room_id %}">
+                {% csrf_token %}
+                <button type="submit">Delete</button>
+              </form>
+            </td>
+            <td>
+              <form method="post" action="{% url 'librarian:maintenance' room.room_id %}">
+                {% csrf_token %}
+                <input type="datetime-local" name="start_time" required>
+                <input type="datetime-local" name="end_time" required>
+                <input type="text" name="reason" placeholder="Maintenance reason" required>
+                <button type="submit">Schedule</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No rooms registered yet.</p>
+  {% endif %}
+</section>
+{% endblock %}
