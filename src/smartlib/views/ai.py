@@ -13,13 +13,15 @@ from smartlib.services.room_service import RoomService
 
 from django.core.exceptions import ObjectDoesNotExist
 
-from smartlib.models import Student, User
+from smartlib.models import Student, User, Floor, Room
 from smartlib.services.booking_service import (
     BookingConflictError,
     BookingValidationError,
     PermissionDeniedError,
     QuotaExceededError,
 )
+import re
+
 
 
 class AIBookingPromptView(View):
@@ -34,63 +36,69 @@ class AIBookingPromptView(View):
             booking_service=BookingService(),
         )
 
-    def post(self, request: HttpRequest) -> HttpResponse:
-        """Create a booking via AIAssistantService -> BookingService (UC-16)."""
-        smartlib_user = getattr(request, "smartlib_user", None)
-        if smartlib_user is None or not smartlib_user.is_active:
-            return JsonResponse({"error": "Authentication required."}, status=401)
-
-        if smartlib_user.role != User.Role.STUDENT:
-            return JsonResponse(
-                {"error": "Only students can book rooms through the AI assistant."},
-                status=403,
-            )
-
-        try:
-            student = Student.objects.select_related("user").get(user=smartlib_user)
-        except ObjectDoesNotExist:
-            return JsonResponse({"error": "Student profile not found."}, status=403)
-
+    def post(self, request: HttpRequest, floor_number: int) -> HttpResponse:
+        """Handle floor-plan Q&A for UC-15."""
+        question = ""
         if request.content_type and "application/json" in request.content_type:
             try:
-                payload = json.loads(request.body.decode("utf-8") or "{}")
+                body = json.loads(request.body.decode("utf-8") or "{}")
+                question = str(body.get("question", "")).strip()
             except (UnicodeDecodeError, ValueError):
                 return JsonResponse({"error": "Invalid JSON payload."}, status=400)
         else:
-            payload = request.POST.dict()
+            question = str(request.POST.get("question", "")).strip()
 
-        if not isinstance(payload, dict):
-            return JsonResponse({"error": "Invalid booking payload."}, status=400)
+        if not question:
+            return JsonResponse({"error": "Question is required."}, status=400)
+
+        try:
+            floor = Floor.objects.get(floor_number=floor_number)
+        except Floor.DoesNotExist:
+            return JsonResponse(
+                {"error": f"Floor {floor_number} not found."},
+                status=404,
+            )
 
         service = self._build_service()
-        try:
-            booking = service.prepare_ai_booking(
-                student=student,
-                booking_parameters=payload,
+        answer = service.ask_floor_plan_question(floor=floor, question=question)
+
+        unavailable_msg = "The local vision model is currently unavailable."
+        is_fallback = answer.startswith(unavailable_msg)
+
+        floor_rooms = (
+            Room.objects.filter(floor=floor)
+            .select_related("floor")
+            .prefetch_related("equipment")
+            .order_by("room_number")
+        )
+        search_corpus = (
+            question.lower() if is_fallback else f"{question}\n{answer}".lower()
+        )
+        matched_rooms = [
+            {
+                "room_id": room.room_id,
+                "floor_number": room.floor.floor_number,
+                "room_number": room.room_number,
+                "capacity": room.capacity,
+                "status": room.status,
+                "description": room.description,
+                "equipment": list(room.equipment.values_list("name", flat=True)),
+            }
+            for room in floor_rooms
+            if re.search(
+                rf"(?<!\w){re.escape(room.room_number.lower())}(?!\w)",
+                search_corpus,
             )
-        except PermissionDeniedError as exc:
-            return JsonResponse({"error": str(exc)}, status=403)
-        except (BookingValidationError, QuotaExceededError, ValueError, TypeError) as exc:
-            return JsonResponse({"error": str(exc)}, status=400)
-        except BookingConflictError as exc:
-            return JsonResponse({"error": str(exc)}, status=409)
-        except ObjectDoesNotExist:
-            return JsonResponse({"error": "Referenced room or member not found."}, status=404)
+        ]
 
         return JsonResponse(
             {
-                "booking_id": booking.booking_id,
-                "room_id": booking.room_id,
-                "status": booking.status,
-                "member_count": booking.member_count,
-                "start_time": booking.start_time.isoformat(),
-                "end_time": booking.end_time.isoformat(),
-                "purpose": booking.purpose,
-            },
-            status=201,
+                "floor_number": floor.floor_number,
+                "question": question,
+                "answer": answer,
+                "matched_rooms": matched_rooms,
+            }
         )
-
-
 
 
 
@@ -134,7 +142,7 @@ class AISearchView(View):
         results = [
             {
                 "room_id": room.room_id,
-                "floor_number": room.floor_id,
+                "floor_number": room.floor.floor_number,
                 "room_number": room.room_number,
                 "capacity": room.capacity,
                 "status": room.status,
@@ -143,12 +151,77 @@ class AISearchView(View):
             }
             for room in rooms
         ]
+    
         return JsonResponse({"query": query, "results": results})
 
 
 class FloorPlanQuestionView(View):
     """Floor-plan question view delegated to AIAssistantService for UC-15."""
 
+    service_class = AIAssistantService
+
+    def _build_service(self) -> AIAssistantService:
+        return self.service_class(
+            vlm_client=LocalVLMClient(),
+            room_service=RoomService(),
+            booking_service=BookingService(),
+        )
+
     def post(self, request: HttpRequest, floor_number: int) -> HttpResponse:
-        """Deferred to FR-15 task."""
-        raise NotImplementedError("Floor-plan Q&A (UC-15) is not implemented yet.")
+        """Handle floor-plan Q&A for UC-15."""
+        question = ""
+        if request.content_type and "application/json" in request.content_type:
+            try:
+                body = json.loads(request.body.decode("utf-8") or "{}")
+                question = str(body.get("question", "")).strip()
+            except (UnicodeDecodeError, ValueError):
+                return JsonResponse({"error": "Invalid JSON payload."}, status=400)
+        else:
+            question = str(request.POST.get("question", "")).strip()
+
+        if not question:
+            return JsonResponse({"error": "Question is required."}, status=400)
+
+        try:
+            floor = Floor.objects.get(floor_number=floor_number)
+        except Floor.DoesNotExist:
+            return JsonResponse(
+                {"error": f"Floor {floor_number} not found."},
+                status=404,
+            )
+
+        service = self._build_service()
+        answer = service.ask_floor_plan_question(floor=floor, question=question)
+
+        floor_rooms = (
+            Room.objects.filter(floor=floor)
+            .select_related("floor")
+            .prefetch_related("equipment")
+            .order_by("room_number")
+        )
+        combined_text = f"{question}\n{answer}".lower()
+        matched_rooms = [
+            {
+                "room_id": room.room_id,
+                "floor_number": room.floor.floor_number,
+                "room_number": room.room_number,
+                "capacity": room.capacity,
+                "status": room.status,
+                "description": room.description,
+                "equipment": list(room.equipment.values_list("name", flat=True)),
+            }
+            for room in floor_rooms
+            if re.search(
+                rf"(?<!\w){re.escape(room.room_number.lower())}(?!\w)",
+                combined_text,
+            )
+        ]
+
+        return JsonResponse(
+            {
+                "floor_number": floor.floor_number,
+                "question": question,
+                "answer": answer,
+                "matched_rooms": matched_rooms,
+            }
+        )

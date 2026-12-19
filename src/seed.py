@@ -6,6 +6,8 @@ import os
 
 import django
 from django.db import transaction
+from pathlib import Path
+from django.conf import settings
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 django.setup()
@@ -41,13 +43,13 @@ LIBRARIANS = [
 
 EQUIPMENT_NAMES = ["TV", "Whiteboard", "Projector", "PC"]
 
-FLOORS = [2, 3, 4]
+FLOORS = [1, 2, 3, 4]
 
 # (floor_number, room_number, capacity, status, description, equipment_list)
 ROOMS = [
     (
         2,
-        "201",
+        "01",
         6,
         Room.Status.ACTIVE,
         "Standard group study room near the east stairs.",
@@ -55,15 +57,15 @@ ROOMS = [
     ),
     (
         2,
-        "202",
+        "02",
         4,
         Room.Status.ACTIVE,
         "Quiet small group discussion room.",
         ["Whiteboard"],
     ),
     (
-        2,
-        "203",
+        3,
+        "03",
         8,
         Room.Status.ACTIVE,
         "Large collaboration room with presentation setup.",
@@ -71,7 +73,7 @@ ROOMS = [
     ),
     (
         3,
-        "301",
+        "04",
         6,
         Room.Status.ACTIVE,
         "Study room equipped with desktop workstation.",
@@ -79,7 +81,7 @@ ROOMS = [
     ),
     (
         3,
-        "305",
+        "05",
         10,
         Room.Status.ACTIVE,
         "Seminar room (seeded with an upcoming maintenance window).",
@@ -87,19 +89,11 @@ ROOMS = [
     ),
     (
         3,
-        "306",
+        "06",
         6,
         Room.Status.INACTIVE,
         "Temporarily disabled room for inventory testing.",
         ["Whiteboard"],
-    ),
-    (
-        4,
-        "401",
-        8,
-        Room.Status.ACTIVE,
-        "Top-floor multimedia study room.",
-        ["TV", "Projector", "PC", "Whiteboard"],
     ),
 ]
 
@@ -168,9 +162,26 @@ def seed(reset: bool = False) -> None:
             Librarian.objects.create(user=user, staff_code=staff_code)
 
         # 4. Floors
+        media_root = Path(getattr(settings, "MEDIA_ROOT", Path(__file__).resolve().parent / "media"))
+        floor_plans_dir = media_root / "floor_plans"
+
         floors = {}
         for floor_number in FLOORS:
-            floor, _ = Floor.objects.get_or_create(floor_number=floor_number)
+            plan_url = None
+            for ext in ("png", "jpeg", "jpg"):
+                candidate = floor_plans_dir / f"floor_{floor_number:02d}.{ext}"
+                if candidate.is_file():
+                    plan_url = f"/media/floor_plans/floor_{floor_number:02d}.{ext}"
+                    break
+            plan_url = plan_url or f"/media/floor_plans/floor_{floor_number:02d}.png"
+            floor, created = Floor.objects.get_or_create(
+                floor_number=floor_number,
+                defaults={"floor_plan_url": plan_url},
+            )
+            if not created and plan_url and floor.floor_plan_url != plan_url:
+                floor.floor_plan_url = plan_url
+                floor.save(update_fields=["floor_plan_url"])
+
             floors[floor_number] = floor
 
         # 5. Equipment
@@ -199,12 +210,12 @@ def seed(reset: bool = False) -> None:
                     equipment=equipment_map[eq_name],
                 )
 
-        # 7. Sample Maintenance Period on Room 305 (tomorrow 10:00 - 12:00 UTC)
+        # 7. Sample Maintenance Period on Room 05 (tomorrow 10:00 - 12:00 UTC)
         tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
         m_start = tomorrow.replace(hour=10, minute=0, second=0, microsecond=0)
         m_end = tomorrow.replace(hour=12, minute=0, second=0, microsecond=0)
         MaintenancePeriod.objects.get_or_create(
-            room=rooms["305"],
+            room=rooms["05"],
             start_time=m_start,
             end_time=m_end,
             defaults={"reason": "Scheduled projector & AC maintenance"},
