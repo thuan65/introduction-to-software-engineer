@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block title %}AI Assistant — SmartLib Booking{% endblock %}
+
+{% block content %}
+<section aria-labelledby="ai-heading">
+  <header>
+    <p>Student Workspace &middot; AI Assistant</p>
+    <h1 id="ai-heading">AI Assistant</h1>
+    <p>Find a room, understand a floor plan, and prepare a booking with AI Assistant.</p>
+  </header>
+
+  <div>
+    <section aria-label="Natural-language room search">
+      <h2>Room Search</h2>
+      <form id="ai-search-form" method="post" action="{% url 'ai:search' %}">
+        {% csrf_token %}
+        <label for="ai-query">Ask about rooms</label>
+        <input
+          id="ai-query"
+          name="query"
+          type="text"
+          placeholder="e.g., Find a room for 4 people on floor 2 with a whiteboard"
+          required
+        >
+        <button type="submit">Send</button>
+      </form>
+      <div id="ai-search-status" role="status" aria-live="polite"></div>
+      <ul id="ai-search-results"></ul>
+    </section>
+
+    <section id="ai-booking-panel" aria-label="Review and book room" hidden>
+      <h2>Review &amp; Book</h2>
+      <p id="ai-booking-room-label"></p>
+      <form id="ai-booking-form" method="post" action="{% url 'ai:booking-prompt' %}">
+        {% csrf_token %}
+        <input id="ai-booking-room-id" name="room_id" type="hidden">
+
+        <label for="ai-booking-start">Start time</label>
+        <input id="ai-booking-start" name="start_time" type="datetime-local" required>
+
+        <label for="ai-booking-end">End time</label>
+        <input id="ai-booking-end" name="end_time" type="datetime-local" required>
+
+        <label for="ai-booking-purpose">Purpose</label>
+        <input
+          id="ai-booking-purpose"
+          name="purpose"
+          type="text"
+          maxlength="255"
+          placeholder="e.g., Group study session"
+          required
+        >
+
+        <button type="submit">Confirm booking</button>
+        <button id="ai-booking-cancel" type="button">Cancel</button>
+      </form>
+      <div id="ai-booking-status" role="status" aria-live="polite"></div>
+    </section>
+
+    <aside aria-label="Floor plan and request summary">
+      <section>
+        <h2>Ask about a floor plan</h2>
+        <p>Floor-plan Q&amp;A (FR-15) will connect to <code>/ai/floors/&lt;floor_number&gt;/questions/</code> once implemented.</p>
+      </section>
+
+      <section>
+        <h2>Current request</h2>
+        <p>Nothing is booked yet. Review the details and confirm in the booking form.</p>
+      </section>
+    </aside>
+  </div>
+</section>
+
+<script>
+  (function () {
+    const form = document.getElementById("ai-search-form");
+    const input = document.getElementById("ai-query");
+    const statusEl = document.getElementById("ai-search-status");
+    const resultsEl = document.getElementById("ai-search-results");
+
+    const bookingPanel = document.getElementById("ai-booking-panel");
+    const bookingForm = document.getElementById("ai-booking-form");
+    const bookingRoomId = document.getElementById("ai-booking-room-id");
+    const bookingRoomLabel = document.getElementById("ai-booking-room-label");
+    const bookingStart = document.getElementById("ai-booking-start");
+    const bookingEnd = document.getElementById("ai-booking-end");
+    const bookingPurpose = document.getElementById("ai-booking-purpose");
+    const bookingCancel = document.getElementById("ai-booking-cancel");
+    const bookingStatus = document.getElementById("ai-booking-status");
+
+    function getCookie(name) {
+      const value = `; ${document.cookie}`;
+      const parts = value.split(`; ${name}=`);
+      if (parts.length === 2) return parts.pop().split(";").shift();
+      return "";
+    }
+
+    function openBookingPanel(room) {
+      bookingRoomId.value = room.room_id;
+      bookingRoomLabel.textContent = `Floor ${room.floor_number} · Room ${room.room_number} (cap. ${room.capacity})`;
+      bookingStatus.textContent = "";
+      bookingPanel.hidden = false;
+      bookingStart.focus();
+    }
+
+    bookingCancel.addEventListener("click", () => {
+      bookingPanel.hidden = true;
+      bookingStatus.textContent = "";
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const query = input.value.trim();
+      if (!query) return;
+
+      statusEl.textContent = "Searching...";
+      resultsEl.innerHTML = "";
+      bookingPanel.hidden = true;
+
+      const csrftoken =
+        form.querySelector("[name=csrfmiddlewaretoken]")?.value || getCookie("csrftoken");
+
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrftoken,
+          },
+          body: JSON.stringify({ query }),
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          statusEl.textContent = data.error || "Search failed.";
+          return;
+        }
+
+        const rooms = data.results || [];
+        statusEl.textContent = `Found ${rooms.length} room(s).`;
+
+        for (const room of rooms) {
+          const item = document.createElement("li");
+          const equip = (room.equipment || []).join(", ");
+          const label = document.createElement("span");
+          label.textContent = `Floor ${room.floor_number} · Room ${room.room_number} (cap. ${room.capacity})${equip ? ` — ${equip}` : ""} [${room.status}] `;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = "Review & book";
+          const isAvailable = room.status === "ACTIVE";
+          btn.disabled = !isAvailable;
+          if (isAvailable) {
+            btn.addEventListener("click", () => openBookingPanel(room));
+          }
+
+          item.appendChild(label);
+          item.appendChild(btn);
+          resultsEl.appendChild(item);
+        }
+      } catch (err) {
+        statusEl.textContent = "Could not reach the search endpoint.";
+      }
+    });
+
+    bookingForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      bookingStatus.textContent = "Submitting booking...";
+
+      const csrftoken =
+        bookingForm.querySelector("[name=csrfmiddlewaretoken]")?.value || getCookie("csrftoken");
+
+      const payload = {
+        room_id: Number(bookingRoomId.value),
+        start_time: bookingStart.value,
+        end_time: bookingEnd.value,
+        purpose: bookingPurpose.value.trim(),
+      };
+
+      try {
+        const response = await fetch(bookingForm.action, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrftoken,
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          bookingStatus.textContent = data.error || "Could not create booking.";
+          return;
+        }
+
+        bookingStatus.textContent = `Booking #${data.booking_id} created (${data.status}).`;
+        bookingForm.reset();
+      } catch (err) {
+        bookingStatus.textContent = "Could not reach the booking endpoint.";
+      }
+    });
+  })();
+</script>
+{% endblock %}

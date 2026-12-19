@@ -2,11 +2,17 @@
 
 from django.urls import path
 
-from smartlib.views.ai import AIBookingPromptView, AISearchView, FloorPlanQuestionView
+from smartlib.views.ai import (
+    AIAssistantIndexView,
+    AIBookingPromptView,
+    AISearchView,
+    FloorPlanQuestionView,
+)
 
 app_name = "ai"
 
 urlpatterns = [
+    path("", AIAssistantIndexView.as_view(), name="index"),
     path("search/", AISearchView.as_view(), name="search"),
     path(
         "floors/<int:floor_number>/questions/",

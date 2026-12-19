@@ -79,6 +79,10 @@ SmartLib-Booking/                  # gốc Repo
    Xóa sạch dữ liệu cũ và tạo lại từ đầu:
    ```bash
    uv run python seed.py --reset
+
+7. Tài khoản seed
+- "Library Admin A", "librarian1@hcmus.edu.vn", "LIB-001"
+- "Nguyen Van An", "student1@student.hcmus.edu.vn", "24127106"
    
 
 ## 4. Các lệnh vận hành chính
