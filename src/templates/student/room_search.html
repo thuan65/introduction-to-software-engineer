@@ -26,6 +26,15 @@
   {% else %}<p>{{ rooms|length }} room(s) found.</p>
   <div class="rooms">
     {% for room in rooms %}<article class="room">
+        {% if room.photo_url %}
+            <img
+                src="{{ room.photo_url }}"
+                alt="Room {{ room.room_number }}"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                style="width: 100%; height: 180px; object-fit: cover; border-radius: 6px; margin-bottom: 12px;"
+            >
+        {% endif %}
       <h3>Room {{ room.room_number }}</h3><span class="badge">Available for selected time</span>
       <p>Floor {{ room.floor.floor_number }} · Capacity: {{ room.capacity }} people</p>
       <p>Equipment: {% for item in room.equipment.all %}{{ item.name }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}</p>
