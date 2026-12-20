@@ -71,6 +71,16 @@ SmartLib-Booking/                  # gốc Repo
    ```bash
    uv run python manage.py migrate
 
+6. Seeding database trong thu mục /src:
+   Thêm dữ liệu còn thiếu (giữ nguyên dữ liệu cũ):
+   ```bash
+   uv run python seed.py
+
+   Xóa sạch dữ liệu cũ và tạo lại từ đầu:
+   ```bash
+   uv run python seed.py --reset
+   
+
 ## 4. Các lệnh vận hành chính
 
 | Tác vụ | Lệnh thực thi |

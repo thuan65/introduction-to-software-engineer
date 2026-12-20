@@ -1,44 +1,48 @@
-{% extends "base.html" %}
-{% block title %}Room Inventory & Maintenance - SmartLib{% endblock %}
+{% extends "librarian/base.html" %}
+{% block title %}Room Inventory &amp; Maintenance · SmartLib{% endblock %}
 
-{% block content %}
-<section>
-  <nav>
-    <a href="{% url 'librarian:pending-bookings' %}">Pending Requests</a> |
-    <a href="{% url 'librarian:room-inventory' %}">Room Inventory & Maintenance</a>
-  </nav>
+{% block librarian_content %}
+<h1 class="lib-page-title">Room Inventory &amp; Maintenance</h1>
+<p class="lib-subtitle">Manage study room profiles, disable/enable rooms, or schedule maintenance windows (BR-06).</p>
 
-  <h1>Room Inventory & Maintenance Management</h1>
-
-  {% if messages %}
-    <ul>
-      {% for message in messages %}
-        <li class="message {{ message.tags }}">{{ message }}</li>
-      {% endfor %}
-    </ul>
-  {% endif %}
-
-  <h2>Add / Update Room Profile</h2>
-  <form method="post" action="{% url 'librarian:room-inventory' %}">
+<section class="lib-card" id="room-profile-section">
+  <h2 id="room-form-heading">Add Room Profile</h2>
+  <form id="room-profile-form" method="post" action="{% url 'librarian:room-inventory' %}">
     {% csrf_token %}
-    <input type="hidden" name="room_id" value="">
-    <div>
-      <label>Floor: <input type="number" name="floor_number" required></label>
-      <label>Room Number: <input type="text" name="room_number" maxlength="10" required></label>
-      <label>Capacity: <input type="number" name="capacity" min="1" required></label>
-      <label>Status:
-        <select name="status">
+    <input id="id_room_id" type="hidden" name="room_id" value="">
+
+    <div class="lib-form-grid">
+      <div class="lib-field">
+        <label for="id_floor">Floor</label>
+        <input id="id_floor" type="number" name="floor_number" placeholder="e.g. 2" required>
+      </div>
+      <div class="lib-field">
+        <label for="id_room_number">Room Number</label>
+        <input id="id_room_number" type="text" name="room_number" maxlength="10" placeholder="e.g. 201" required>
+      </div>
+      <div class="lib-field">
+        <label for="id_capacity">Capacity</label>
+        <input id="id_capacity" type="number" name="capacity" min="1" placeholder="e.g. 6" required>
+      </div>
+      <div class="lib-field">
+        <label for="id_status">Status</label>
+        <select id="id_status" name="status">
           <option value="ACTIVE">Active</option>
           <option value="INACTIVE">Inactive</option>
         </select>
-      </label>
+      </div>
+      <div class="lib-field">
+        <label for="id_description">Description</label>
+        <input id="id_description" type="text" name="description" placeholder="Optional note">
+      </div>
+      <div class="lib-field">
+        <label for="id_photo_url">Photo URL</label>
+        <input id="id_photo_url" type="url" name="photo_url" placeholder="https://...">
+      </div>
     </div>
-    <div>
-      <label>Description: <input type="text" name="description"></label>
-      <label>Photo URL: <input type="url" name="photo_url"></label>
-    </div>
+
     {% if equipments %}
-      <div>
+      <div class="lib-equipment-list">
         <strong>Equipment:</strong>
         {% for eq in equipments %}
           <label>
@@ -48,66 +52,178 @@
         {% endfor %}
       </div>
     {% endif %}
-    <button type="submit">Save Room</button>
+
+    <div class="lib-action-row">
+      <button type="submit" id="room-submit-btn" class="lib-btn">Save Room</button>
+      <button
+        type="button"
+        id="room-cancel-edit-btn"
+        class="lib-btn"
+        style="display: none; background: #ffffff; color: var(--hcmus-blue);"
+      >
+        Cancel Edit
+      </button>
+    </div>
   </form>
+</section>
 
-  <hr>
-
+<section class="lib-card">
   <h2>Study Rooms</h2>
   {% if rooms %}
-    <table border="1" cellpadding="6" cellspacing="0">
-      <thead>
-        <tr>
-          <th>Room</th>
-          <th>Floor</th>
-          <th>Capacity</th>
-          <th>Status</th>
-          <th>Equipment</th>
-          <th>Actions</th>
-          <th>Schedule Maintenance (BR-06)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for room in rooms %}
+    <div class="lib-table-wrap">
+      <table class="lib-table">
+        <thead>
           <tr>
-            <td>{{ room.room_number }}</td>
-            <td>{{ room.floor_id }}</td>
-            <td>{{ room.capacity }}</td>
-            <td>{{ room.status }}</td>
-            <td>
-              {% for eq in room.equipment.all %}
-                {{ eq.name }}{% if not forloop.last %}, {% endif %}
-              {% empty %}
-                -
-              {% endfor %}
-            </td>
-            <td>
-              {% if room.status == "ACTIVE" %}
-                <form method="post" action="{% url 'librarian:room-disable' room.room_id %}">
-                  {% csrf_token %}
-                  <button type="submit">Disable</button>
-                </form>
-              {% endif %}
-              <form method="post" action="{% url 'librarian:room-delete' room.room_id %}">
-                {% csrf_token %}
-                <button type="submit">Delete</button>
-              </form>
-            </td>
-            <td>
-              <form method="post" action="{% url 'librarian:maintenance' room.room_id %}">
-                {% csrf_token %}
-                <input type="datetime-local" name="start_time" required>
-                <input type="datetime-local" name="end_time" required>
-                <input type="text" name="reason" placeholder="Maintenance reason" required>
-                <button type="submit">Schedule</button>
-              </form>
-            </td>
+            <th>Photo</th>
+            <th>Room</th>
+            <th>Floor</th>
+            <th>Capacity</th>
+            <th>Status</th>
+            <th>Equipment</th>
+            <th>Actions</th>
+            <th>Schedule Maintenance (BR-06)</th>
           </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {% for room in rooms %}
+            <tr>
+              <td>
+                {% if room.photo_url %}
+                  <img
+                    src="{{ room.photo_url }}"
+                    alt="Room {{ room.room_number }}"
+                    loading="lazy"
+                    style="width: 96px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border-color); display: block;"
+                  >
+                {% else %}
+                  <span style="color: var(--text-muted); font-size: 0.85rem;">No photo</span>
+                {% endif %}
+              </td>
+              <td><strong>{{ room.room_number }}</strong></td>
+              <td>Floor {{ room.floor_id }}</td>
+              <td>{{ room.capacity }} people</td>
+              <td>
+                {% if room.status == "ACTIVE" %}
+                  <span class="lib-badge lib-badge-active">ACTIVE</span>
+                {% else %}
+                  <span class="lib-badge lib-badge-inactive">INACTIVE</span>
+                {% endif %}
+              </td>
+              <td>
+                {% for eq in room.equipment.all %}
+                  {{ eq.name }}{% if not forloop.last %}, {% endif %}
+                {% empty %}
+                  <span style="color: var(--text-muted);">-</span>
+                {% endfor %}
+              </td>
+              <td>
+                <div class="lib-action-row">
+                  <button
+                    type="button"
+                    class="lib-btn js-edit-room"
+                    data-room-id="{{ room.room_id }}"
+                    data-floor="{{ room.floor_id }}"
+                    data-room-number="{{ room.room_number }}"
+                    data-capacity="{{ room.capacity }}"
+                    data-status="{{ room.status }}"
+                    data-description="{{ room.description|default_if_none:'' }}"
+                    data-photo-url="{{ room.photo_url|default_if_none:'' }}"
+                    data-equipment-ids="{% for eq in room.equipment.all %}{{ eq.equipment_id }}{% if not forloop.last %},{% endif %}{% endfor %}"
+                  >
+                    Edit
+                  </button>
+
+                  {% if room.status == "ACTIVE" %}
+                    <form method="post" action="{% url 'librarian:room-disable' room.room_id %}">
+                      {% csrf_token %}
+                      <button type="submit" class="lib-btn lib-btn-warning">Disable</button>
+                    </form>
+                  {% else %}
+                    <form method="post" action="{% url 'librarian:room-inventory' %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="room_id" value="{{ room.room_id }}">
+                      <input type="hidden" name="floor_number" value="{{ room.floor_id }}">
+                      <input type="hidden" name="room_number" value="{{ room.room_number }}">
+                      <input type="hidden" name="capacity" value="{{ room.capacity }}">
+                      <input type="hidden" name="status" value="ACTIVE">
+                      <input type="hidden" name="description" value="{{ room.description|default_if_none:'' }}">
+                      <input type="hidden" name="photo_url" value="{{ room.photo_url|default_if_none:'' }}">
+                      {% for eq in room.equipment.all %}
+                        <input type="hidden" name="equipment_ids" value="{{ eq.equipment_id }}">
+                      {% endfor %}
+                      <button type="submit" class="lib-btn lib-btn-success">Enable</button>
+                    </form>
+                  {% endif %}
+
+                  <form method="post" action="{% url 'librarian:room-delete' room.room_id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="lib-btn lib-btn-danger">Delete</button>
+                  </form>
+                </div>
+              </td>
+              <td>
+                <form method="post" action="{% url 'librarian:maintenance' room.room_id %}" class="lib-action-stack">
+                  {% csrf_token %}
+                  <input type="datetime-local" name="start_time" class="lib-inline-input" required>
+                  <input type="datetime-local" name="end_time" class="lib-inline-input" required>
+                  <input type="text" name="reason" class="lib-inline-input" placeholder="Maintenance reason" required>
+                  <button type="submit" class="lib-btn">Schedule</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   {% else %}
-    <p>No rooms registered yet.</p>
+    <p style="color: var(--text-muted); margin: 0;">No rooms registered yet. Add one using the form above.</p>
   {% endif %}
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (() => {
+    const form = document.getElementById("room-profile-form");
+    const heading = document.getElementById("room-form-heading");
+    const submitBtn = document.getElementById("room-submit-btn");
+    const cancelBtn = document.getElementById("room-cancel-edit-btn");
+    const section = document.getElementById("room-profile-section");
+    if (!form) return;
+
+    function resetToCreateMode() {
+      form.reset();
+      document.getElementById("id_room_id").value = "";
+      heading.textContent = "Add Room Profile";
+      submitBtn.textContent = "Save Room";
+      cancelBtn.style.display = "none";
+    }
+
+    document.querySelectorAll(".js-edit-room").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("id_room_id").value = btn.dataset.roomId || "";
+        document.getElementById("id_floor").value = btn.dataset.floor || "";
+        document.getElementById("id_room_number").value = btn.dataset.roomNumber || "";
+        document.getElementById("id_capacity").value = btn.dataset.capacity || "";
+        document.getElementById("id_status").value = btn.dataset.status || "ACTIVE";
+        document.getElementById("id_description").value = btn.dataset.description || "";
+        document.getElementById("id_photo_url").value = btn.dataset.photoUrl || "";
+
+        const selectedIds = new Set(
+          (btn.dataset.equipmentIds || "").split(",").filter(Boolean)
+        );
+        form.querySelectorAll('input[name="equipment_ids"]').forEach((checkbox) => {
+          checkbox.checked = selectedIds.has(checkbox.value);
+        });
+
+        heading.textContent = `Edit Room ${btn.dataset.roomNumber} (Floor ${btn.dataset.floor})`;
+        submitBtn.textContent = "Update Room";
+        cancelBtn.style.display = "inline-block";
+        section.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+
+    cancelBtn.addEventListener("click", resetToCreateMode);
+  })();
+</script>
 {% endblock %}
