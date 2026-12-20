@@ -26,8 +26,20 @@
   {% else %}<p>{{ rooms|length }} room(s) found.</p>
   <div class="rooms">
     {% for room in rooms %}<article class="room">
+        {% if room.photo_url %}
+            <img
+                src="{{ room.photo_url }}"
+                alt="Room {{ room.room_number }}"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                style="width: 100%; height: 180px; object-fit: cover; border-radius: 6px; margin-bottom: 12px;"
+            >
+        {% endif %}
       <h3>Room {{ room.room_number }}</h3><span class="badge">Available for selected time</span>
       <p>Floor {{ room.floor.floor_number }} · Capacity: {{ room.capacity }} people</p>
+        {% if room.description %}
+            <p>{{ room.description }}</p>
+        {% endif %}
       <p>Equipment: {% for item in room.equipment.all %}{{ item.name }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}</p>
       <div class="room-footer"><span>{{ form.cleaned_data.start_time|time:"H:i" }}–{{ form.cleaned_data.end_time|time:"H:i" }}</span>
         {% if request.smartlib_user.role == 'STUDENT' %}<a class="button" data-modal-link href="{% url 'student:booking-create' %}?room={{ room.pk }}&amp;date={{ form.cleaned_data.date|date:'Y-m-d' }}&amp;start_time={{ form.cleaned_data.start_time|time:'H:i' }}&amp;end_time={{ form.cleaned_data.end_time|time:'H:i' }}">Book<span class="sr-only"> Room {{ room.room_number }}</span></a>{% endif %}
