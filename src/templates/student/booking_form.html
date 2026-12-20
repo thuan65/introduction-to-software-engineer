@@ -3,8 +3,18 @@
 {% block student_content %}
 <section class="modal-card" data-modal-content aria-labelledby="booking-heading">
   <h1 id="booking-heading">Reserve room</h1>
-  {% if selected_room %}<div class="summary"><strong>Room {{ selected_room.room_number }}</strong> · Floor {{ selected_room.floor.floor_number }}<br>Capacity: {{ selected_room.capacity }} people</div>{% endif %}
-  <p class="muted">Opening hours: 08:00–17:00. Maximum duration: 4 hours.</p>
+    {% if selected_room %}
+        <div class="summary">
+            <strong>Room {{ selected_room.room_number }}</strong>
+            · Floor {{ selected_room.floor.floor_number }}
+            <br>
+            Capacity: {{ selected_room.capacity }} people
+
+            {% if selected_room.description %}
+                <p>{{ selected_room.description }}</p>
+            {% endif %}
+        </div>
+    {% endif %}  <p class="muted">Opening hours: 08:00–17:00. Maximum duration: 4 hours.</p>
   <form method="post" action="{% url 'student:booking-create' %}">
     {% csrf_token %}{% include 'student/_errors.html' %}
     {% if selected_room %}{{ form.room.as_hidden }}{{ form.room.errors }}{% else %}{% include 'student/_field.html' with field=form.room %}{% endif %}
