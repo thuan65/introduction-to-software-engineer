@@ -9,6 +9,13 @@ from smartlib.models import Equipment, Room, Student, User
 from smartlib.services.booking_service import CLOSE_TIME, OPEN_TIME
 
 
+class EquipmentChoiceField(forms.ModelMultipleChoiceField):
+    """Display equipment names in checkbox labels."""
+
+    def label_from_instance(self, equipment):
+        return equipment.name
+
+
 class RoomSearchForm(forms.Form):
     """Validate room-search criteria."""
 
@@ -33,7 +40,7 @@ class RoomSearchForm(forms.Form):
         min_value=1,
         widget=forms.NumberInput(attrs={"placeholder": "Any"}),
     )
-    equipment = forms.ModelMultipleChoiceField(
+    equipment = EquipmentChoiceField(
         label="Equipment",
         queryset=Equipment.objects.order_by("name"),
         required=False,
