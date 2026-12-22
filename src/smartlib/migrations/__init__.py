@@ -1,0 +1,1 @@
+"""SmartLib database migrations."""

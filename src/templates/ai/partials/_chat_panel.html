@@ -1,0 +1,26 @@
+<section class="lib-card ai-card" aria-label="AI Assistant chat">
+  <h2>Assistant Chat</h2>
+  <form id="ai-chat-form" class="ai-form-grid" method="post" action="{% url 'ai:search' %}">
+    {% csrf_token %}
+
+    <div class="ai-field ai-field-grow">
+      <label for="ai-query">Message</label>
+      <input
+        id="ai-query"
+        name="query"
+        type="text"
+        class="lib-inline-input"
+        placeholder="Ask for rooms (e.g., 'List all rooms on floor 2') or floor plan (e.g., 'Where is Room 201 on floor 2?')"
+        required
+      >
+    </div>
+
+    <div class="ai-field ai-field-actions">
+      <button type="submit" class="lib-btn">Send</button>
+    </div>
+  </form>
+
+  <div id="ai-chat-status" class="ai-status" role="status" aria-live="polite"></div>
+  <p id="ai-chat-answer" class="ai-answer"></p>
+  <ul id="ai-chat-results" class="ai-results"></ul>
+</section>

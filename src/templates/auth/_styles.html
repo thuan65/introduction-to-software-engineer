@@ -1,0 +1,100 @@
+{# Shared styles for the auth pages. Plain CSS, no build step. #}
+<style>
+  :root {
+    --ink: #1f3a5f;
+    --ink-dark: #16293f;
+    --paper: #f4f5f7;
+    --line: #c9ced6;
+    --text: #1b2430;
+    --muted: #4b5563;
+    --error-bg: #fdecea;
+    --error-line: #b42318;
+    --error-text: #7a1a12;
+    --focus: #1d4ed8;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--text);
+    background: var(--paper);
+    line-height: 1.5;
+  }
+
+  .auth-shell { min-height: 100vh; display: grid; grid-template-columns: 1fr; }
+
+  .auth-brand {
+    background: var(--ink);
+    color: #fff;
+    padding: 1.5rem;
+  }
+  .auth-brand-name { margin: 0; font-size: 1.125rem; font-weight: 700; letter-spacing: .01em; }
+  .auth-brand-text { display: none; margin: 0; max-width: 24rem; font-size: 1.75rem; line-height: 1.25; font-weight: 600; }
+
+  .auth-main { display: flex; align-items: center; justify-content: center; padding: 2rem 1.25rem; }
+  .auth-card {
+    width: 100%;
+    max-width: 24rem;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 2rem;
+  }
+  .auth-card h1 { margin: 0; font-size: 1.5rem; line-height: 1.25; }
+  .auth-lead { margin: .5rem 0 0; color: var(--muted); font-size: .9375rem; }
+
+  .auth-error {
+    margin-top: 1.25rem;
+    padding: .625rem .75rem;
+    background: var(--error-bg);
+    border: 1px solid var(--error-line);
+    border-radius: 6px;
+    color: var(--error-text);
+    font-size: .9375rem;
+  }
+
+  .auth-form { margin-top: 1.5rem; }
+  .auth-field + .auth-field { margin-top: 1rem; }
+  .auth-field label { display: block; margin-bottom: .25rem; font-size: .9375rem; font-weight: 600; }
+  .auth-field input {
+    display: block;
+    width: 100%;
+    padding: .625rem .75rem;
+    font: inherit;
+    color: var(--text);
+    background: #fff;
+    border: 1px solid #6b7280;
+    border-radius: 6px;
+  }
+  .auth-field input[aria-invalid="true"] { border-color: var(--error-line); }
+
+  .btn {
+    display: inline-block;
+    padding: .625rem 1rem;
+    font: inherit;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    border-radius: 6px;
+    border: 1px solid var(--ink);
+    cursor: pointer;
+  }
+  .btn-primary { background: var(--ink); color: #fff; }
+  .btn-primary:hover { background: var(--ink-dark); }
+  .btn-block { width: 100%; margin-top: 1.5rem; }
+  .btn-secondary { background: #fff; color: var(--ink); }
+  .btn-secondary:hover { background: var(--paper); }
+  .auth-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+  .auth-actions form { margin: 0; }
+
+  input:focus-visible, .btn:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  @media (min-width: 48em) {
+    .auth-shell { grid-template-columns: 5fr 6fr; }
+    .auth-brand { display: flex; flex-direction: column; justify-content: space-between; padding: 2.5rem; }
+    .auth-brand-text { display: block; }
+  }
+</style>

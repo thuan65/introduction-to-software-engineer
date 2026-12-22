@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block content %}
+<header class="lib-header">
+  <div class="lib-header-inner">
+    <a class="lib-brand" href="{% url 'librarian:pending-bookings' %}">
+      ▣ SmartLib · Librarian
+    </a>
+    <nav class="lib-nav" aria-label="Librarian navigation">
+      <a
+        href="{% url 'librarian:pending-bookings' %}"
+        {% if request.resolver_match.url_name == 'pending-bookings' %}aria-current="page"{% endif %}
+      >
+        Pending Requests
+      </a>
+      <a
+        href="{% url 'librarian:room-inventory' %}"
+        {% if request.resolver_match.url_name == 'room-inventory' %}aria-current="page"{% endif %}
+      >
+        Room Inventory &amp; Maintenance
+      </a>
+      <a
+        href="/ai/"
+        {% if request.path == '/ai/' or request.resolver_match.url_name == 'ai' %}aria-current="page"{% endif %}
+      >
+        AI Assistant
+      </a>
+    </nav>
+    <div class="lib-account">
+      <span>{{ request.smartlib_user.full_name }}</span>
+      <form method="post" action="{% url 'auth:logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="lib-logout-btn">Log out</button>
+      </form>
+    </div>
+  </div>
+</header>
+
+<div class="lib-container">
+  {% if messages %}
+    <ul class="lib-messages" role="status">
+      {% for message in messages %}
+        <li class="lib-message {{ message.tags }}">{{ message }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% block librarian_content %}{% endblock %}
+</div>
+
+<footer class="lib-footer">
+  SmartLib Booking · HCMUS Library Administration · Operating hours 08:00–17:00
+</footer>
+{% endblock %}

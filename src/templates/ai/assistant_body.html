@@ -1,0 +1,225 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'ai/assistant.css' %}">
+
+<section
+  class="ai-page"
+  aria-labelledby="ai-heading"
+  data-can-book="{% if is_student %}true{% else %}false{% endif %}"
+>
+  <header class="ai-header">
+    <p class="ai-eyebrow">{{ workspace_label|default:"SmartLib Workspace" }} &middot; AI Assistant</p>
+    <h1 id="ai-heading" class="lib-page-title">AI Assistant</h1>
+    <p class="lib-subtitle">Find a room, understand a floor plan, and prepare a booking with AI Assistant.</p>
+  </header>
+
+  <div class="ai-layout">
+    <div class="ai-main">
+      {% include "ai/partials/_chat_panel.html" %}
+      {% if is_student %}
+        {% include "ai/partials/_booking_panel.html" %}
+      {% endif %}
+    </div>
+
+    {% include "ai/partials/_summary_aside.html" %}
+  </div>
+</section>
+
+<script>
+  (function () {
+    const aiPage = document.querySelector(".ai-page");
+    const chatForm = document.getElementById("ai-chat-form");
+    const floorInput = document.getElementById("ai-floor-number");
+    const queryInput = document.getElementById("ai-query");
+    const statusEl = document.getElementById("ai-chat-status");
+    const answerEl = document.getElementById("ai-chat-answer");
+    const resultsEl = document.getElementById("ai-chat-results");
+    const summaryEl = document.getElementById("ai-summary-text");
+
+    const bookingPanel = document.getElementById("ai-booking-panel");
+    const bookingForm = document.getElementById("ai-booking-form");
+    const bookingRoomId = document.getElementById("ai-booking-room-id");
+    const bookingRoomLabel = document.getElementById("ai-booking-room-label");
+    const bookingStart = document.getElementById("ai-booking-start");
+    const bookingEnd = document.getElementById("ai-booking-end");
+    const bookingPurpose = document.getElementById("ai-booking-purpose");
+    const bookingCancel = document.getElementById("ai-booking-cancel");
+    const bookingStatus = document.getElementById("ai-booking-status");
+
+    if (!chatForm || !queryInput) return;
+
+    const canBook = aiPage?.dataset.canBook === "true" && Boolean(bookingPanel);
+
+    const SPATIAL_RE =
+      /\b(floor\s*plan|map|layout|diagram|blueprint|where\s+(?:is|are)|location|located|locate|direction|directions|how\s+to\s+get|near|next\s+to|beside|across\s+from|opposite|behind|in\s+front\s+of|between|hallway|hallways|corridor|stairs|stairway|elevator|lift|exit|entrance|door|restroom|restrooms|bathroom|toilet|wc|lobby|zone|area|phòng\s*đọc|phòng\s*làm\s*việc|hành\s*lang|cầu\s*thang|lối\s*ra|nhà\s*vệ\s*sinh|bản\s*đồ|sơ\s*đồ)\b/i;
+
+    const SEARCH_RE =
+      /\b(rooms?|study\s*rooms?|seats?|capacity|cap\.?|people|students?|members?|book|booking|reserve|available|availability|free|open|active|status|projector|whiteboard|tv|monitor|hdmi|ac|air\s*cond|power|outlet|quiet|equipment|list|show|all|find|search|filter|which|what\s+are|floor\s*\d+|level\s*\d+|tầng\s*\d+|phòng\s*\d+)\b/i;
+
+    const CLARIFICATION_MESSAGE =
+      "Could you clarify what you'd like to do? Try asking for room info/booking (e.g., \"List all rooms on floor 2\" or \"Find 4 seats on floor 2\") or a floor-plan question (e.g., \"Where is Room 201?\" or \"Near the stairs on floor 2\").";
+
+    function getCookie(name) {
+      const value = `; ${document.cookie}`;
+      const parts = value.split(`; ${name}=`);
+      if (parts.length === 2) return parts.pop().split(";").shift();
+      return "";
+    }
+
+    function classifyIntent(text) {
+      if (SPATIAL_RE.test(text)) return "floor_plan";
+      if (SEARCH_RE.test(text)) return "search";
+      return "clarify";
+    }
+
+    function extractFloorNumber(text, fallback) {
+      const match = text.match(/\b(?:floor|level|tầng)\s*(\d+)\b/i);
+      if (match) return Number(match[1]);
+      return Number(fallback) || 1;
+    }
+
+    function openBookingPanel(room) {
+      if (!canBook || !bookingPanel) return;
+      bookingRoomId.value = room.room_id;
+      const label = `Floor ${room.floor_number} · Room ${room.room_number} (cap. ${room.capacity})`;
+      bookingRoomLabel.textContent = label;
+      if (summaryEl) summaryEl.textContent = `Drafting booking for ${label}.`;
+      bookingStatus.textContent = "";
+      bookingPanel.hidden = false;
+      bookingStart.focus();
+    }
+
+    function renderRoomCards(rooms) {
+      resultsEl.innerHTML = "";
+      for (const room of rooms || []) {
+        const item = document.createElement("li");
+        item.className = "ai-result-item";
+
+        const equip = (room.equipment || []).join(", ");
+        const label = document.createElement("span");
+        label.textContent = `Floor ${room.floor_number} · Room ${room.room_number} (cap. ${room.capacity})${equip ? ` — ${equip}` : ""} [${room.status}]`;
+        item.appendChild(label);
+
+        if (room.status === "ACTIVE" && canBook) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "lib-btn ai-btn-sm";
+          btn.textContent = "Review & book";
+          btn.addEventListener("click", () => openBookingPanel(room));
+          item.appendChild(btn);
+        }
+
+        resultsEl.appendChild(item);
+      }
+    }
+
+    if (bookingCancel && bookingPanel) {
+      bookingCancel.addEventListener("click", () => {
+        bookingPanel.hidden = true;
+        bookingStatus.textContent = "";
+      });
+    }
+
+    chatForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const query = queryInput.value.trim();
+      if (!query) return;
+
+      const intent = classifyIntent(query);
+      answerEl.textContent = "";
+      resultsEl.innerHTML = "";
+      if (bookingPanel) bookingPanel.hidden = true;
+
+      if (intent === "clarify") {
+        statusEl.textContent = "Needs clarification";
+        answerEl.textContent = CLARIFICATION_MESSAGE;
+        return;
+      }
+
+      const useFloorPlan = intent === "floor_plan";
+      const floorNumber = extractFloorNumber(query, floorInput ? floorInput.value : 1);
+      if (useFloorPlan && floorInput) floorInput.value = String(floorNumber);
+
+      statusEl.textContent = useFloorPlan
+        ? `Analyzing floor plan (Floor ${floorNumber})...`
+        : "Searching rooms...";
+
+      const csrftoken =
+        chatForm.querySelector("[name=csrfmiddlewaretoken]")?.value || getCookie("csrftoken");
+
+      const endpoint = useFloorPlan
+        ? `/ai/floors/${floorNumber}/questions/`
+        : chatForm.action;
+      const payload = useFloorPlan ? { question: query } : { query };
+
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrftoken,
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          statusEl.textContent = data.error || "Request failed.";
+          return;
+        }
+
+        if (useFloorPlan) {
+          statusEl.textContent = `Floor ${data.floor_number}`;
+          answerEl.textContent = data.answer || "";
+          renderRoomCards(data.matched_rooms || []);
+        } else {
+          const rooms = data.results || [];
+          statusEl.textContent = `Found ${rooms.length} room(s).`;
+          renderRoomCards(rooms);
+        }
+      } catch (err) {
+        statusEl.textContent = "Could not reach the AI assistant endpoint.";
+      }
+    });
+
+    if (bookingForm && canBook) {
+      bookingForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        bookingStatus.textContent = "Submitting booking...";
+
+        const csrftoken =
+          bookingForm.querySelector("[name=csrfmiddlewaretoken]")?.value || getCookie("csrftoken");
+
+        const payload = {
+          room_id: Number(bookingRoomId.value),
+          start_time: bookingStart.value,
+          end_time: bookingEnd.value,
+          purpose: bookingPurpose.value.trim(),
+        };
+
+        try {
+          const response = await fetch(bookingForm.action, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRFToken": csrftoken,
+            },
+            body: JSON.stringify(payload),
+          });
+          const data = await response.json();
+
+          if (!response.ok) {
+            bookingStatus.textContent = data.error || "Could not create booking.";
+            return;
+          }
+
+          const msg = `Booking #${data.booking_id} created (${data.status}).`;
+          bookingStatus.textContent = msg;
+          if (summaryEl) summaryEl.textContent = msg;
+          bookingForm.reset();
+        } catch (err) {
+          bookingStatus.textContent = "Could not reach the booking endpoint.";
+        }
+      });
+    }
+  })();
+</script>

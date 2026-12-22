@@ -1,0 +1,16 @@
+{% extends "student/base.html" %}
+{% block title %}My bookings | SmartLib{% endblock %}
+{% block student_content %}
+<h1>My bookings</h1><p class="muted">Bookings where you are the representative or a group member.</p>
+<nav class="tabs" aria-label="Booking status filters">{% for key, label in categories %}<a href="?status={{ key }}" {% if selected_status == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+{% for booking in bookings %}
+<article class="booking">
+  <div class="booking-header"><h2>Room {{ booking.room.room_number }}</h2><span class="badge">{{ booking.get_status_display }}</span></div>
+  <div class="booking-meta"><p>Date: {{ booking.start_time|date:"d/m/Y" }}</p><p>Time: {{ booking.start_time|time:"H:i" }}–{{ booking.end_time|time:"H:i" }}</p><p>Members: {{ booking.member_count }}</p></div>
+  <p>Booking ID: #{{ booking.pk }} · Representative: {{ booking.representative.full_name }}</p>
+  <p>Purpose: {{ booking.purpose|default:"Not provided" }}</p>
+  {% if booking.status_reason %}<p>Reason: {{ booking.status_reason }}</p>{% endif %}
+  {% if booking.can_cancel %}<div class="actions"><a class="button secondary" data-modal-link href="{% url 'student:booking-reschedule' booking.pk %}">Reschedule</a><a class="button secondary" data-modal-link href="{% url 'student:booking-cancel' booking.pk %}">Cancel booking</a></div>{% endif %}
+</article>
+{% empty %}<section class="panel empty-state"><h2>{% if selected_status == 'all' %}No bookings yet{% else %}No bookings in this category{% endif %}</h2><p>{% if selected_status == 'all' %}You have no room bookings.{% else %}Choose another category to view your other bookings.{% endif %}</p><a href="{% url 'student:room-search' %}">Find a room</a></section>{% endfor %}
+{% endblock %}

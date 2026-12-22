@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Log in · SmartLib Booking{% endblock %}
+
+{% block content %}
+{% include "auth/_styles.html" %}
+<div class="auth-shell">
+  <aside class="auth-brand">
+    <p class="auth-brand-name">SmartLib Booking</p>
+    <p class="auth-brand-text">Find a study room and book it in a minute.</p>
+  </aside>
+
+  <section class="auth-main">
+    <div class="auth-card">
+      <h1>Log in</h1>
+      <p class="auth-lead">Use your university account.</p>
+
+      {% if error %}
+      <div id="login-error" class="auth-error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form class="auth-form" method="post" action="{% url 'auth:login' %}" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+
+        <div class="auth-field">
+          <label for="identifier">Student or staff ID, or email</label>
+          <input id="identifier" name="identifier" type="text"
+                 value="{{ identifier|default:'' }}"
+                 autocomplete="username" autofocus required
+                 {% if error %}aria-invalid="true" aria-describedby="login-error"{% endif %}>
+        </div>
+
+        <div class="auth-field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password"
+                 autocomplete="current-password" required
+                 {% if error %}aria-invalid="true" aria-describedby="login-error"{% endif %}>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Log in</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}
