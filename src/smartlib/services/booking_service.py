@@ -464,7 +464,7 @@ class BookingService:
 
     def _validate_slot(self, start_time: datetime, end_time: datetime) -> None:
         if end_time <= start_time:
-            raise QuotaExceededError("Maximum session duration is 4 hours.")
+            raise QuotaExceededError("End time must be later than start time.")
         if start_time.date() != end_time.date():
             raise BookingValidationError(
                 "Bookings are only allowed within official library operating hours (08:00–17:00)."
