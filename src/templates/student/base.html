@@ -7,7 +7,7 @@
     <a class="brand" href="{% url 'student:room-search' %}">▣ SmartLib</a>
     <nav aria-label="Main navigation">
       <a href="{% url 'student:room-search' %}" {% if request.resolver_match.url_name == 'room-search' %}aria-current="page"{% endif %}>Find room</a>
-      {% if request.smartlib_user.role == 'STUDENT' %}<a href="{% url 'student:my-bookings' %}" {% if request.resolver_match.url_name == 'my-bookings' %}aria-current="page"{% endif %}>My bookings</a>{% endif %}
+      {% if request.smartlib_user.role == 'STUDENT' %}<a href="{% url 'student:my-bookings' %}" {% if request.resolver_match.url_name == 'my-bookings' %}aria-current="page"{% endif %}>My bookings</a><a href="/ai/" {% if request.path == '/ai/' or request.resolver_match.url_name == 'ai' %}aria-current="page"{% endif %}>AI Assistant</a>{% endif %}
     </nav>
     <div class="account">
       <span>{{ request.smartlib_user.full_name }}</span>

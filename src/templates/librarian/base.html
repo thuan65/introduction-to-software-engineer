@@ -19,6 +19,12 @@
       >
         Room Inventory &amp; Maintenance
       </a>
+      <a
+        href="/ai/"
+        {% if request.path == '/ai/' or request.resolver_match.url_name == 'ai' %}aria-current="page"{% endif %}
+      >
+        AI Assistant
+      </a>
     </nav>
     <div class="lib-account">
       <span>{{ request.smartlib_user.full_name }}</span>
