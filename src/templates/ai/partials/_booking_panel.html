@@ -1,0 +1,38 @@
+<section id="ai-booking-panel" class="lib-card ai-card" aria-label="Review and book room" hidden>
+  <h2>Review &amp; Book</h2>
+  <p id="ai-booking-room-label" class="ai-room-label"></p>
+  <form id="ai-booking-form" class="ai-form-stack" method="post" action="{% url 'ai:booking-prompt' %}">
+    {% csrf_token %}
+    <input id="ai-booking-room-id" name="room_id" type="hidden">
+
+    <div class="ai-form-grid">
+      <div class="ai-field">
+        <label for="ai-booking-start">Start time</label>
+        <input id="ai-booking-start" name="start_time" type="datetime-local" class="lib-inline-input" required>
+      </div>
+      <div class="ai-field">
+        <label for="ai-booking-end">End time</label>
+        <input id="ai-booking-end" name="end_time" type="datetime-local" class="lib-inline-input" required>
+      </div>
+    </div>
+
+    <div class="ai-field">
+      <label for="ai-booking-purpose">Purpose</label>
+      <input
+        id="ai-booking-purpose"
+        name="purpose"
+        type="text"
+        maxlength="255"
+        class="lib-inline-input"
+        placeholder="e.g., Group study session"
+        required
+      >
+    </div>
+
+    <div class="lib-action-row">
+      <button type="submit" class="lib-btn lib-btn-success">Confirm booking</button>
+      <button id="ai-booking-cancel" type="button" class="lib-btn">Cancel</button>
+    </div>
+  </form>
+  <div id="ai-booking-status" class="ai-status" role="status" aria-live="polite"></div>
+</section>

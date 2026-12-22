@@ -6,7 +6,7 @@ import re
 from django.db.models import Q
 
 from smartlib.adapters.vlm_client import IVLMClient
-from smartlib.models import Booking, Equipment, Floor, Room, Student
+from smartlib.models import Booking, Equipment, Floor, Room, Student, User
 from smartlib.services.booking_service import BookingService
 from smartlib.services.room_service import RoomService
 
@@ -25,17 +25,91 @@ class AIAssistantService:
         self.room_service = room_service
         self.booking_service = booking_service
 
+    GENERIC_SEARCH_KEYWORDS = {
+        "about",
+        "all",
+        "available",
+        "book",
+        "bookable",
+        "detail",
+        "details",
+        "find",
+        "floor",
+        "floors",
+        "give",
+        "info",
+        "information",
+        "list",
+        "room",
+        "rooms",
+        "search",
+        "show",
+        "spec",
+        "specs",
+        "study",
+        "tell",
+        "what",
+        "where",
+    }
+
+    SPATIAL_INTENT_RE = re.compile(
+        r"\b("
+        r"floor\s*plan|map|layout|diagram|blueprint|sơ\s*đồ|bản\s*đồ|"
+        r"where\s+(?:is|are)|directions?|how\s+to\s+get|wayfinding|"
+        r"near|next\s+to|beside|adjacent|across\s+from|opposite|between|"
+        r"hallway|corridor|stairs?|stairway|elevator|lift|exits?|entrance|"
+        r"restrooms?|bathrooms?|toilets?|wc|lobby|"
+        r"phòng\s*đọc|phòng\s*làm\s*việc|hành\s*lang|cầu\s*thang|lối\s*ra|nhà\s*vệ\s*sinh"
+        r")\b",
+        re.IGNORECASE,
+    )
+
+    ROOM_REFERENCE_RE = re.compile(
+        r"(?:\b(?:room|rooms|study\s*room|floor|level|tầng|phòng)\s*#?\s*[a-z0-9-]+\b"
+        r"|\b(?:capacity|seats?|equipment|amenities|available|availability|book|booking|reserve)\b)",
+        re.IGNORECASE,
+    )
+
+    ROOM_LOOKUP_NOUN_RE = re.compile(
+        r"\b(?:details?|info(?:rmation)?|specs?|specifications?|status|summary|overview)\b",
+        re.IGNORECASE,
+    )
+
+    ROOM_SPECS_INTENT_RE = re.compile(
+        r"\b(?:capacit(?:y|ies)|seats?|people|students?|equipment|amenities|projector|whiteboard|"
+        r"tv|monitor|hdmi|pc|workstation|ac|air\s*cond|available|availability|maintenance|"
+        r"status|description|notes?|details?|info|specs?)\b",
+        re.IGNORECASE,
+    )
+
+    CLARIFICATION_MESSAGE = (
+        "Could you clarify what you'd like to do? For example:\n"
+        "• Room info / booking (UC-14/16): \"Give me room 1 details\" or \"Find rooms for 4 seats on floor 2\"\n"
+        "• Floor plan / layout (UC-15): \"Where is Room 201?\" or \"Show layout and hallways on floor 2\""
+    )
+
+    @classmethod
+    def classify_intent(cls, query: str) -> str:
+        """Classify into 'floor_plan', 'search', or 'clarify' using structural signals."""
+        cleaned = " ".join((query or "").strip().split())
+        if not cleaned:
+            return "clarify"
+
+        has_spatial = cls.SPATIAL_INTENT_RE.search(cleaned) is not None
+        has_room_ref = cls.ROOM_REFERENCE_RE.search(cleaned) is not None
+        has_lookup_noun = cls.ROOM_LOOKUP_NOUN_RE.search(cleaned) is not None
+
+        if has_spatial and not (has_lookup_noun and not has_room_ref):
+            return "floor_plan"
+        if has_room_ref or has_lookup_noun:
+            return "search"
+        return "clarify"
+
     @staticmethod
     def _is_floor_listing_query(query: str) -> bool:
         lowered = " ".join(query.lower().split())
-        has_floor = re.search(r"\b(?:floor|level)\s*\d+\b", lowered) is not None
-        is_listing = (
-            re.search(
-                r"\b(?:what\s+are|list|show|all|available|which)\b.*\brooms?\b",
-                lowered,
-            )
-            is not None
-        )
+        has_floor = re.search(r"\b(?:floor|level|tầng)\s*\d+\b", lowered) is not None
+        is_listing = re.search(r"\b(?:what\s+are|list|show|all|available|which)\b.*\brooms?\b", lowered) is not None
         has_extra_constraints = (
             re.search(
                 r"\b(?:for|at\s+least|min(?:imum)?|seats?|people|students?|projector|whiteboard|tv|monitor|hdmi|ac|quiet)\b",
@@ -45,38 +119,67 @@ class AIAssistantService:
         )
         return has_floor and is_listing and not has_extra_constraints
 
-    GENERIC_SEARCH_KEYWORDS = {
-        "all", "available", "book", "bookable", "find", "floor", "floors",
-        "list", "room", "rooms", "search", "show", "study", "what", "where",
-    }
-
     @staticmethod
-    def _extract_room_tokens(query: str) -> set[str]:
-        """Extract normalized room identifiers like '6' / '06' from 'room 6' queries."""
-        matches = re.findall(r"\broom\s*([a-z0-9-]+)\b", query.lower())
+    def _normalize_room_token(value: str) -> str:
+        """Normalize room identifiers like '01' / '1' or 'room-01' so zero-padded codes match."""
+        token = (value or "").strip().lower()
+        if not token:
+            return ""
+        if token.isdigit():
+            return token.lstrip("0") or "0"
+        return re.sub(r"(^|[-_])0+(?=[1-9a-z])", r"\1", token)
+
+    @classmethod
+    def _extract_room_tokens(cls, query: str) -> set[str]:
+        """Extract normalized room identifiers like '1' / '01' from 'room 1' queries."""
+        matches = re.findall(r"\b(?:room|phòng)\s*#?\s*([a-z0-9-]+)\b", query.lower())
         tokens: set[str] = set()
         for raw in matches:
-            tokens.add(raw)
-            stripped = raw.lstrip("0")
-            if stripped:
-                tokens.add(stripped)
+            normalized_raw = raw.strip().lower()
+            if normalized_raw:
+                tokens.add(normalized_raw)
+            normalized_token = cls._normalize_room_token(raw)
+            if normalized_token:
+                tokens.add(normalized_token)
         return tokens
 
     def search_by_natural_language(self, query: str) -> list[Room]:
-        """Search rooms of any status using VLM intent extraction + grounded ORM filtering (UC-14)."""
+        """Search rooms using VLM hints + grounded ORM filtering (UC-14)."""
         cleaned_query = (query or "").strip()
         if not cleaned_query:
             return []
 
+        requested_rooms = self._extract_room_tokens(cleaned_query)
         hints = self.vlm_client.interpret_search(cleaned_query) or {}
         capacity = self._parse_capacity(hints, cleaned_query)
         floor_number = self._parse_floor_number(hints, cleaned_query)
         equipment_ids = self._resolve_equipment_ids(hints, cleaned_query)
         keywords = [
-            kw for kw in self._extract_keywords(hints, cleaned_query)
+            kw
+            for kw in self._extract_keywords(hints, cleaned_query)
             if kw.lower() not in self.GENERIC_SEARCH_KEYWORDS
         ]
         start_dt, end_dt = self._parse_time_window(hints)
+
+        # Explicit room codes should not be dropped by guessed VLM floor/capacity hints.
+        if requested_rooms:
+            all_rooms = list(
+                Room.objects.select_related("floor")
+                .prefetch_related("equipment")
+                .order_by("floor__floor_number", "room_number")
+            )
+            exact_matches = [
+                room
+                for room in all_rooms
+                if room.room_number.lower() in requested_rooms
+                or self._normalize_room_token(room.room_number) in requested_rooms
+            ]
+            if floor_number is not None:
+                floor_scoped = [r for r in exact_matches if r.floor.floor_number == floor_number]
+                if floor_scoped:
+                    return floor_scoped
+            if exact_matches:
+                return exact_matches
 
         if start_dt and end_dt and end_dt > start_dt:
             candidates = self.room_service.search_available_rooms(
@@ -100,17 +203,6 @@ class AIAssistantService:
 
         if floor_number is not None:
             queryset = queryset.filter(floor__floor_number=floor_number)
-
-        requested_rooms = self._extract_room_tokens(cleaned_query)
-        if requested_rooms:
-            exact_matches = [
-                room
-                for room in queryset.distinct().order_by("floor__floor_number", "room_number")
-                if room.room_number.lower() in requested_rooms
-                or room.room_number.lower().lstrip("0") in requested_rooms
-            ]
-            if exact_matches:
-                return exact_matches
 
         if not (start_dt and end_dt and end_dt > start_dt):
             if capacity is not None:
@@ -138,10 +230,8 @@ class AIAssistantService:
 
         return base_rooms
 
-
-
     def ask_floor_plan_question(self, floor: Floor, question: str) -> str:
-        """Answer a floor-plan question grounded in the floor's ACTIVE study rooms (UC-15)."""
+        """Answer a floor-plan question matched to the user's intent (UC-15)."""
         cleaned_question = (question or "").strip()
         if not cleaned_question:
             raise ValueError("Question is required.")
@@ -151,41 +241,59 @@ class AIAssistantService:
             .prefetch_related("equipment")
             .order_by("room_number")
         )
-        room_lines = [
-            (
-                f"- Study Room {r.room_number} (capacity {r.capacity}, "
-                f"equipment: {', '.join(r.equipment.values_list('name', flat=True)) or 'none'}"
-                f"{f', note: {r.description}' if r.description else ''})"
-            )
-            for r in active_rooms
-        ]
-        rooms_context = "\n".join(room_lines) if room_lines else "- (No active study rooms registered in database.)"
+        room_numbers = [r.room_number for r in active_rooms]
+        rooms_ref = ", ".join(room_numbers) if room_numbers else "none"
 
         image_url = floor.floor_plan_url or ""
         if not image_url:
             return (
                 f"No floor-plan image is attached for Floor {floor.floor_number}. "
-                f"Active bookable study rooms on this floor:\n{rooms_context}"
+                f"Active room numbers: {rooms_ref}."
+            )
+
+        wants_specs = self.ROOM_SPECS_INTENT_RE.search(cleaned_question) is not None
+        if wants_specs:
+            room_lines = [
+                (
+                    f"- Room {r.room_number} (cap. {r.capacity}, "
+                    f"equipment: {', '.join(r.equipment.values_list('name', flat=True)) or 'none'}"
+                    f"{f', note: {r.description}' if r.description else ''})"
+                )
+                for r in active_rooms
+            ]
+            context_block = "Known DB room specs:\n" + (
+                "\n".join(room_lines) if room_lines else "- (none)"
+            )
+            format_rule = (
+                "Include requested capacity/equipment/status details concisely, "
+                "and note non-bookable areas (stairs, restrooms, hallways, offices) if relevant."
+            )
+        else:
+            context_block = f"Valid active room numbers on this floor (for reference only): {rooms_ref}"
+            format_rule = (
+                "Focus only on spatial layout, relative positions, hallways, and non-bookable areas "
+                "visible on the floor plan. Do NOT list capacities, equipment, notes, or a full room "
+                "inventory unless explicitly asked. Never invent room numbers."
             )
 
         grounded_prompt = (
             f"Answer concisely in plain text (no reasoning or meta-commentary) about Floor {floor.floor_number}.\n"
-            f"Bookable study rooms in DB:\n{rooms_context}\n"
-            "State the bookable rooms by exact room number and briefly mention any non-bookable areas "
-            "visible on the floor plan (e.g., phòng đọc, phòng làm việc, restrooms, stairs) as non-bookable. "
-            "Never invent room IDs.\n"
+            f"{context_block}\n"
+            f"{format_rule}\n"
             f"Question: {cleaned_question}"
         )
 
         return self.vlm_client.answer_floor_plan_question(image_url, grounded_prompt)
 
-
     def prepare_ai_booking(
         self,
-        student: Student,
+        student: Student | User,
         booking_parameters: dict[str, object],
     ) -> Booking:
         """Validate and create a booking through BookingService (UC-16, BR-01–BR-05)."""
+        if isinstance(student, User):
+            student = Student.objects.select_related("user").get(user=student)
+
         room = self._resolve_room(booking_parameters)
         start_time = self._parse_required_datetime(booking_parameters, "start_time")
         end_time = self._parse_required_datetime(booking_parameters, "end_time")
@@ -254,7 +362,6 @@ class AIAssistantService:
 
         return [student]
 
-
     @staticmethod
     def _parse_capacity(hints: dict[str, object], query: str) -> int | None:
         raw_cap = hints.get("capacity")
@@ -272,11 +379,7 @@ class AIAssistantService:
         raw_floor = hints.get("floor_number")
         if isinstance(raw_floor, int):
             return raw_floor
-        match = re.search(
-            r"\b(?:floor|level)\s*(\d+)\b",
-            query,
-            re.IGNORECASE,
-        )
+        match = re.search(r"\b(?:floor|level|tầng)\s*(\d+)\b", query, re.IGNORECASE)
         return int(match.group(1)) if match else None
 
     @staticmethod
