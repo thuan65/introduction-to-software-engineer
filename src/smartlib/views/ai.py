@@ -11,17 +11,17 @@ from smartlib.services.ai_assistant_service import AIAssistantService
 from smartlib.services.booking_service import BookingService
 from smartlib.services.room_service import RoomService
 
-from django.core.exceptions import ObjectDoesNotExist
+# from django.core.exceptions import ObjectDoesNotExist
 
-from smartlib.models import Student, User, Floor, Room
-from smartlib.services.booking_service import (
-    BookingConflictError,
-    BookingValidationError,
-    PermissionDeniedError,
-    QuotaExceededError,
-)
+from smartlib.models import Student, Floor, Room
+
+# from smartlib.services.booking_service import (
+#     BookingConflictError,
+#     BookingValidationError,
+#     PermissionDeniedError,
+#     QuotaExceededError,
+# )
 import re
-
 
 
 class AIBookingPromptView(View):
@@ -47,11 +47,7 @@ class AIBookingPromptView(View):
                 status=403,
             )
 
-        student = (
-            Student.objects.select_related("user")
-            .filter(user=smartlib_user)
-            .first()
-        )
+        student = Student.objects.select_related("user").filter(user=smartlib_user).first()
         if student is None:
             return JsonResponse(
                 {"error": "Student profile not found for this account."},
@@ -97,7 +93,6 @@ class AIBookingPromptView(View):
         )
 
 
-
 class AIAssistantIndexView(View):
     """Render the AI assistant workspace with role-appropriate portal chrome."""
 
@@ -127,6 +122,7 @@ class AIAssistantIndexView(View):
                 "role": role,
             },
         )
+
 
 class AISearchView(View):
     """AI room-search view delegated to AIAssistantService for UC-14."""
@@ -169,7 +165,7 @@ class AISearchView(View):
             }
             for room in rooms
         ]
-    
+
         return JsonResponse({"query": query, "results": results})
 
 

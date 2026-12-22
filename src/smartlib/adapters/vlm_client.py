@@ -9,11 +9,11 @@ from pathlib import Path
 import re
 from django.conf import settings
 import io
+
 try:
     from PIL import Image
 except ImportError:  # pragma: no cover
     Image = None
-
 
 
 class IVLMClient(ABC):
@@ -43,10 +43,9 @@ class LocalVLMClient(IVLMClient):
         model: str | None = None,
         timeout_seconds: float = 15.0,
     ) -> None:
-        self.base_url = (
-            base_url
-            or os.getenv("VLM_BASE_URL", "http://127.0.0.1:11434")
-        ).rstrip("/")
+        self.base_url = (base_url or os.getenv("VLM_BASE_URL", "http://127.0.0.1:11434")).rstrip(
+            "/"
+        )
         self.model = model or os.getenv("VLM_MODEL", "qwen3-vl:8b")
         self.timeout_seconds = timeout_seconds
 
@@ -92,11 +91,7 @@ class LocalVLMClient(IVLMClient):
         try:
             outer = json.loads(raw_body)
             raw_text = outer.get("response") or outer.get("thinking") or "{}"
-            parsed = (
-                raw_text
-                if isinstance(raw_text, dict)
-                else json.loads(str(raw_text).strip())
-            )
+            parsed = raw_text if isinstance(raw_text, dict) else json.loads(str(raw_text).strip())
             return parsed if isinstance(parsed, dict) else {}
         except (ValueError, TypeError):
             return {}
@@ -131,9 +126,7 @@ class LocalVLMClient(IVLMClient):
             if candidate.is_file():
                 return cls._encode_image_bytes(candidate.read_bytes())
 
-            print(
-                f"[VLM Image missing] url={raw!r} media_root={media_root!r} resolved={candidate}"
-            )
+            print(f"[VLM Image missing] url={raw!r} media_root={media_root!r} resolved={candidate}")
             return None
 
         # Remote HTTP(S) URL (with basic Google Drive share-link rewrite)
@@ -151,7 +144,6 @@ class LocalVLMClient(IVLMClient):
                 return cls._encode_image_bytes(resp.read())
         except (error.URLError, TimeoutError, OSError):
             return None
-
 
     def answer_floor_plan_question(
         self,
@@ -234,8 +226,7 @@ class LocalVLMClient(IVLMClient):
 
         if not answer and outer.get("done_reason") == "length":
             compact_prompt = (
-                f"{cleaned_question}\n"
-                "Reply in at most 4 short bullet points with no preamble."
+                f"{cleaned_question}\nReply in at most 4 short bullet points with no preamble."
             )
             retry = _call_chat(compact_prompt, num_predict=1024)
             if isinstance(retry, str):
@@ -263,8 +254,6 @@ class LocalVLMClient(IVLMClient):
 
         return answer
 
-
-
     @classmethod
     def _encode_image_bytes(cls, raw_bytes: bytes, max_edge: int = 1280) -> str:
         if Image is None:
@@ -272,9 +261,7 @@ class LocalVLMClient(IVLMClient):
 
         try:
             with Image.open(io.BytesIO(raw_bytes)) as img:
-                if img.mode in ("RGBA", "LA") or (
-                    img.mode == "P" and "transparency" in img.info
-                ):
+                if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
                     rgba = img.convert("RGBA")
                     bg = Image.new("RGB", rgba.size, (255, 255, 255))
                     bg.paste(rgba, mask=rgba.split()[-1])

@@ -59,14 +59,16 @@ class AIAssistantService:
         r"near|next\s+to|beside|adjacent|across\s+from|opposite|between|"
         r"hallway|corridor|stairs?|stairway|elevator|lift|exits?|entrance|"
         r"restrooms?|bathrooms?|toilets?|wc|lobby|"
-        r"phòng\s*đọc|phòng\s*làm\s*việc|hành\s*lang|cầu\s*thang|lối\s*ra|nhà\s*vệ\s*sinh"
+        r"phòng\s*đọc|phòng\s*làm\s*việc|hành\s*lang|"
+        r"cầu\s*thang|lối\s*ra|nhà\s*vệ\s*sinh"
         r")\b",
         re.IGNORECASE,
     )
 
     ROOM_REFERENCE_RE = re.compile(
         r"(?:\b(?:room|rooms|study\s*room|floor|level|tầng|phòng)\s*#?\s*[a-z0-9-]+\b"
-        r"|\b(?:capacity|seats?|equipment|amenities|available|availability|book|booking|reserve)\b)",
+        r"|\b(?:capacity|seats?|equipment|amenities|available|availability"
+        r"|book|booking|reserve)\b)",
         re.IGNORECASE,
     )
 
@@ -84,8 +86,10 @@ class AIAssistantService:
 
     CLARIFICATION_MESSAGE = (
         "Could you clarify what you'd like to do? For example:\n"
-        "• Room info / booking (UC-14/16): \"Give me room 1 details\" or \"Find rooms for 4 seats on floor 2\"\n"
-        "• Floor plan / layout (UC-15): \"Where is Room 201?\" or \"Show layout and hallways on floor 2\""
+        '• Room info / booking (UC-14/16): "Give me room 1 details" '
+        'or "Find rooms for 4 seats on floor 2"\n'
+        '• Floor plan / layout (UC-15): "Where is Room 201?" '
+        'or "Show layout and hallways on floor 2"'
     )
 
     @classmethod
@@ -109,10 +113,14 @@ class AIAssistantService:
     def _is_floor_listing_query(query: str) -> bool:
         lowered = " ".join(query.lower().split())
         has_floor = re.search(r"\b(?:floor|level|tầng)\s*\d+\b", lowered) is not None
-        is_listing = re.search(r"\b(?:what\s+are|list|show|all|available|which)\b.*\brooms?\b", lowered) is not None
+        is_listing = (
+            re.search(r"\b(?:what\s+are|list|show|all|available|which)\b.*\brooms?\b", lowered)
+            is not None
+        )
         has_extra_constraints = (
             re.search(
-                r"\b(?:for|at\s+least|min(?:imum)?|seats?|people|students?|projector|whiteboard|tv|monitor|hdmi|ac|quiet)\b",
+                r"\b(?:for|at\s+least|min(?:imum)?|seats?|people|students?|"
+                r"projector|whiteboard|tv|monitor|hdmi|ac|quiet)\b",
                 lowered,
             )
             is not None
@@ -195,11 +203,7 @@ class AIAssistantService:
                 .prefetch_related("equipment")
             )
         else:
-            queryset = (
-                Room.objects.all()
-                .select_related("floor")
-                .prefetch_related("equipment")
-            )
+            queryset = Room.objects.all().select_related("floor").prefetch_related("equipment")
 
         if floor_number is not None:
             queryset = queryset.filter(floor__floor_number=floor_number)
@@ -221,9 +225,7 @@ class AIAssistantService:
                     | Q(equipment__name__icontains=kw)
                 )
             narrowed = list(
-                queryset.filter(keyword_q)
-                .distinct()
-                .order_by("floor__floor_number", "room_number")
+                queryset.filter(keyword_q).distinct().order_by("floor__floor_number", "room_number")
             )
             if narrowed:
                 return narrowed
@@ -266,18 +268,23 @@ class AIAssistantService:
             )
             format_rule = (
                 "Include requested capacity/equipment/status details concisely, "
-                "and note non-bookable areas (stairs, restrooms, hallways, offices) if relevant."
+                "and note non-bookable areas "
+                "(stairs, restrooms, hallways, offices) if relevant."
             )
         else:
-            context_block = f"Valid active room numbers on this floor (for reference only): {rooms_ref}"
+            context_block = (
+                f"Valid active room numbers on this floor (for reference only): {rooms_ref}"
+            )
             format_rule = (
-                "Focus only on spatial layout, relative positions, hallways, and non-bookable areas "
-                "visible on the floor plan. Do NOT list capacities, equipment, notes, or a full room "
+                "Focus only on spatial layout, relative positions, hallways, "
+                "and non-bookable areas visible on the floor plan. "
+                "Do NOT list capacities, equipment, notes, or a full room "
                 "inventory unless explicitly asked. Never invent room numbers."
             )
 
         grounded_prompt = (
-            f"Answer concisely in plain text (no reasoning or meta-commentary) about Floor {floor.floor_number}.\n"
+            "Answer concisely in plain text (no reasoning or meta-commentary) "
+            f"about Floor {floor.floor_number}.\n"
             f"{context_block}\n"
             f"{format_rule}\n"
             f"Question: {cleaned_question}"
@@ -408,8 +415,22 @@ class AIAssistantService:
             if cleaned:
                 return cleaned
         stop_words = {
-            "a", "an", "the", "for", "with", "room", "rooms", "floor",
-            "find", "search", "need", "want", "show", "me", "on", "in",
+            "a",
+            "an",
+            "the",
+            "for",
+            "with",
+            "room",
+            "rooms",
+            "floor",
+            "find",
+            "search",
+            "need",
+            "want",
+            "show",
+            "me",
+            "on",
+            "in",
         }
         tokens = re.findall(r"[a-zA-Z0-9-]+", query.lower())
         return [t for t in tokens if len(t) > 2 and t not in stop_words]
