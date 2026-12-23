@@ -162,7 +162,9 @@ def seed(reset: bool = False) -> None:
             Librarian.objects.create(user=user, staff_code=staff_code)
 
         # 4. Floors
-        media_root = Path(getattr(settings, "MEDIA_ROOT", Path(__file__).resolve().parent / "media"))
+        media_root = Path(
+            getattr(settings, "MEDIA_ROOT", Path(__file__).resolve().parent / "media")
+        )
         floor_plans_dir = media_root / "floor_plans"
 
         floors = {}

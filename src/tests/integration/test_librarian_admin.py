@@ -33,9 +33,7 @@ def librarian(db):
 @pytest.fixture
 def future_slot():
     """Provide a deterministic future 2-hour slot."""
-    start = (timezone.now() + timedelta(days=2)).replace(
-        hour=10, minute=0, second=0, microsecond=0
-    )
+    start = (timezone.now() + timedelta(days=2)).replace(hour=10, minute=0, second=0, microsecond=0)
     return start, start + timedelta(hours=2)
 
 

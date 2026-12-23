@@ -7,13 +7,17 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
-  test:
+  ci:
+    name: Build and Test
     runs-on: ubuntu-latest
+
     defaults:
       run:
         working-directory: ./src
+
     services:
       postgres:
         image: postgres:16
@@ -28,6 +32,7 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+
     env:
       SECRET_KEY: ci-only-not-a-secret
       DEBUG: "false"
@@ -37,6 +42,7 @@ jobs:
       DB_HOST: localhost
       DB_PORT: "5432"
       DJANGO_SETTINGS_MODULE: config.settings
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -51,17 +57,74 @@ jobs:
         with:
           enable-cache: true
 
-      - name: Install locked dependencies
+      - name: Install dependencies
         run: uv sync --locked --all-groups
+
+      # Code Validation stage
+      - name: Compile Python source
+        run: uv run python -m compileall -q config smartlib
 
       - name: Check Django configuration
         run: uv run python manage.py check
 
+      - name: Check database migrations
+        run: uv run python manage.py makemigrations --check --dry-run
+
+      # Test stage
       - name: Apply database migrations
         run: uv run python manage.py migrate --noinput
 
-      - name: Run tests
+      - name: Install Playwright browser
+        run: uv run playwright install --with-deps chromium
+
+      - name: Run automated tests
         run: uv run pytest
 
+      # Lint stage
       - name: Run Flake8
         run: uv run flake8 config smartlib tests manage.py
+
+      # Docker image build stage
+      - name: Build Docker image
+        working-directory: .
+        run: docker build -f Dockerfile -t smartlib:ci .
+
+      # Export Docker image stage
+      - name: Export Docker image
+        working-directory: .
+        run: docker save smartlib:ci -o smartlib-ci.tar
+
+      # Cleanup previous artifact stage
+      - name: Delete previous Docker image artifacts
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                per_page: 100
+              }
+            );
+
+            for (const artifact of artifacts) {
+              if (artifact.name === "smartlib-docker-image") {
+                await github.rest.actions.deleteArtifact({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  artifact_id: artifact.id
+                });
+
+                console.log(`Deleted artifact: ${artifact.id}`);
+              }
+            }
+
+      # Upload Docker image artifact stage
+      - name: Upload Docker image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartlib-docker-image
+          path: smartlib-ci.tar
+          retention-days: 7
+          if-no-files-found: error

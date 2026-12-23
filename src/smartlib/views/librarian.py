@@ -139,9 +139,7 @@ class RoomInventoryView(View):
         """Create or update a room profile via RoomService."""
         raw_room_id = request.POST.get("room_id", "").strip()
         equipment_ids = [
-            int(eq_id)
-            for eq_id in request.POST.getlist("equipment_ids")
-            if eq_id.isdigit()
+            int(eq_id) for eq_id in request.POST.getlist("equipment_ids") if eq_id.isdigit()
         ]
         room_data: dict[str, object] = {
             "room_id": int(raw_room_id) if raw_room_id.isdigit() else None,
