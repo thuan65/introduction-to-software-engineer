@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import pytest
 from django.utils import timezone
 
-from smartlib.models import Equipment, Floor, Room, Student, User
+from smartlib.models import Equipment
 from smartlib.services.ai_assistant_service import AIAssistantService
 
 
