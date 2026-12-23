@@ -1,6 +1,3 @@
 {
-  "buildCommand": "python manage.py collectstatic --noinput",
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/config/wsgi.py" }
-  ]
+  "buildCommand": "python manage.py collectstatic --noinput"
 }
