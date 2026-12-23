@@ -1,0 +1,19 @@
+{
+  "github.copilot.chat.codeGeneration.useInstructionFiles": true,
+  "chat.agent.maxRequests": 15,
+  "search.exclude": {
+    "**/pa/**": true,
+    "**/*.pdf": true,
+    "**/*.docx": true,
+    "**/.venv/**": true,
+    "**/__pycache__/**": true
+  },
+  "files.watcherExclude": {
+    "**/pa/**": true,
+    "**/.venv/**": true
+  },
+  "files.exclude": {
+    "**/.venv": true,
+    "**/__pycache__": true
+  }
+}
