@@ -123,7 +123,7 @@ SmartLib-Booking/                  # gốc Repo
 | Chạy riêng kiểm thử đơn vị (không cần DB) | `uv run pytest tests/unit/` |
 | Chạy kiểm thử đơn vị (chi tiết từng test) | `uv run pytest tests/unit -v` |
 | Kiểm tra độ phủ kiểm thử (Coverage) | `uv run pytest --cov=smartlib` |
-| Kiểm tra branch coverage tầng nghiệp vụ (Business Layer) | `uv run pytest --cov=smartlib.services --cov=smartlib.models --cov-branch --cov-report=term-missing` |
+| Kiểm tra branch coverage tầng nghiệp vụ (Business Layer) | `uv run pytest --cov=smartlib.services  --cov-branch --cov-report=term-missing` |
 | Kiểm tra chuẩn mã nguồn (PEP 8) | `uv run flake8` |
 | Tự động định dạng mã nguồn (Black) | `uv run black .` |
 
