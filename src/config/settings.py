@@ -12,7 +12,7 @@ SECRET_KEY = os.getenv("SECRET_KEY", "local-development-only")
 DEBUG = os.getenv("DEBUG", "false").lower() in {"1", "true", "yes"}
 ALLOWED_HOSTS = [
     host.strip()
-    for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+    for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,.vercel.app").split(",")
     if host.strip()
 ]
 SMARTLIB_MOCK_IDP_PASSWORD = os.getenv("SMARTLIB_MOCK_IDP_PASSWORD", "")
