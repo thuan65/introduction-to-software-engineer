@@ -2,15 +2,11 @@
 
 import pytest
 
-from smartlib.models import Floor, Room, Student, User
-
 from datetime import timedelta
 
 from django.utils import timezone
 
 from smartlib.models import Booking, Floor, Librarian, Room, Student, User
-
-
 
 
 @pytest.fixture

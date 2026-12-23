@@ -9,9 +9,7 @@ from smartlib.services.auth_service import AuthService
 @pytest.mark.django_db
 def test_tc_03_invalid_credentials_are_rejected(student):
     adapter = Mock()
-    adapter.authenticate.side_effect = InvalidCredentialsError(
-        "Invalid credentials."
-    )
+    adapter.authenticate.side_effect = InvalidCredentialsError("Invalid credentials.")
 
     service = AuthService(adapter)
 

@@ -75,10 +75,14 @@ class BookingService:
                     raise BookingConflictError(
                         "The selected time slot is unavailable due to scheduled room maintenance."
                     )
-                if MaintenancePeriod.objects.filter(room_id=locked_room.room_id).filter(
-                    start_time__lt=end_time,
-                    end_time__gt=start_time,
-                ).exists():
+                if (
+                    MaintenancePeriod.objects.filter(room_id=locked_room.room_id)
+                    .filter(
+                        start_time__lt=end_time,
+                        end_time__gt=start_time,
+                    )
+                    .exists()
+                ):
                     raise BookingConflictError(
                         "The selected time slot is unavailable due to scheduled room maintenance."
                     )
@@ -134,10 +138,14 @@ class BookingService:
     ) -> bool:
         """Check maintenance and active booking conflicts for a room and interval."""
 
-        maintenance_conflict = MaintenancePeriod.objects.filter(room_id=room_id).filter(
-            start_time__lt=end_time,
-            end_time__gt=start_time,
-        ).exists()
+        maintenance_conflict = (
+            MaintenancePeriod.objects.filter(room_id=room_id)
+            .filter(
+                start_time__lt=end_time,
+                end_time__gt=start_time,
+            )
+            .exists()
+        )
         booking_conflict = Booking.objects.filter(
             room_id=room_id,
             status__in=[Booking.Status.PENDING, Booking.Status.APPROVED],
@@ -178,15 +186,19 @@ class BookingService:
         week_start = start_time - timedelta(days=start_time.weekday())
         week_start = week_start.replace(hour=0, minute=0, second=0, microsecond=0)
         week_end = week_start + timedelta(days=7)
-        weekly_bookings = self._student_bookings(student_id).filter(
-            start_time__gte=week_start,
-            start_time__lt=week_end,
-        ).exclude(
-            status__in=[
-                Booking.Status.REJECTED,
-                Booking.Status.CANCELLED,
-                Booking.Status.CANCELLED_BY_LIBRARY,
-            ]
+        weekly_bookings = (
+            self._student_bookings(student_id)
+            .filter(
+                start_time__gte=week_start,
+                start_time__lt=week_end,
+            )
+            .exclude(
+                status__in=[
+                    Booking.Status.REJECTED,
+                    Booking.Status.CANCELLED,
+                    Booking.Status.CANCELLED_BY_LIBRARY,
+                ]
+            )
         )
         weekly_hours = sum(
             (booking.end_time - booking.start_time).total_seconds() / 3600.0
@@ -205,28 +217,27 @@ class BookingService:
         """Cancel an eligible upcoming booking owned by the student."""
 
         with transaction.atomic():
-            booking = Booking.objects.select_for_update().select_related(
-                "representative"
-            ).get(pk=booking_id)
+            booking = (
+                Booking.objects.select_for_update()
+                .select_related("representative")
+                .get(pk=booking_id)
+            )
             if (
                 booking.representative_id != student.user_id
-                or booking.status not in [
+                or booking.status
+                not in [
                     Booking.Status.PENDING,
                     Booking.Status.APPROVED,
                 ]
                 or timezone.now() >= booking.start_time
             ):
-                raise PermissionDeniedError(
-                    "You are not allowed to cancel this booking."
-                )
+                raise PermissionDeniedError("You are not allowed to cancel this booking.")
             booking.status = Booking.Status.CANCELLED
             if reason is not None:
                 trimmed_reason = reason.strip()
                 booking.status_reason = trimmed_reason or None
             booking.updated_at = timezone.now()
-            booking.save(
-                update_fields=["status", "status_reason", "updated_at"]
-            )
+            booking.save(update_fields=["status", "status_reason", "updated_at"])
             self._enqueue_notification(
                 booking,
                 Notification.Type.CANCELLED,
@@ -246,28 +257,36 @@ class BookingService:
             raise PermissionDeniedError("You are not allowed to review this booking.")
 
         with transaction.atomic():
-            booking = Booking.objects.select_for_update().select_related(
-                "room", "representative"
-            ).get(pk=booking_id)
+            booking = (
+                Booking.objects.select_for_update()
+                .select_related("room", "representative")
+                .get(pk=booking_id)
+            )
             if booking.status != Booking.Status.PENDING:
-                raise BookingValidationError(
-                    "This request has already been processed."
-                )
+                raise BookingValidationError("This request has already been processed.")
 
             if approve:
-                if MaintenancePeriod.objects.filter(room_id=booking.room_id).filter(
-                    start_time__lt=booking.end_time,
-                    end_time__gt=booking.start_time,
-                ).exists():
+                if (
+                    MaintenancePeriod.objects.filter(room_id=booking.room_id)
+                    .filter(
+                        start_time__lt=booking.end_time,
+                        end_time__gt=booking.start_time,
+                    )
+                    .exists()
+                ):
                     raise BookingConflictError(
                         "The selected time slot is unavailable due to scheduled room maintenance."
                     )
-                active_conflict = Booking.objects.filter(
-                    room_id=booking.room_id,
-                    status__in=[Booking.Status.PENDING, Booking.Status.APPROVED],
-                    start_time__lt=booking.end_time,
-                    end_time__gt=booking.start_time,
-                ).exclude(pk=booking.pk).exists()
+                active_conflict = (
+                    Booking.objects.filter(
+                        room_id=booking.room_id,
+                        status__in=[Booking.Status.PENDING, Booking.Status.APPROVED],
+                        start_time__lt=booking.end_time,
+                        end_time__gt=booking.start_time,
+                    )
+                    .exclude(pk=booking.pk)
+                    .exists()
+                )
                 if active_conflict:
                     raise BookingConflictError(
                         "The selected time slot conflicts with an existing reservation."
@@ -307,27 +326,26 @@ class BookingService:
         """Reschedule an eligible booking while excluding the old interval."""
 
         with transaction.atomic():
-            booking = Booking.objects.select_for_update().select_related(
-                "room", "representative"
-            ).get(pk=booking_id)
+            booking = (
+                Booking.objects.select_for_update()
+                .select_related("room", "representative")
+                .get(pk=booking_id)
+            )
             if (
                 booking.representative_id != student.user_id
-                or booking.status not in [
+                or booking.status
+                not in [
                     Booking.Status.PENDING,
                     Booking.Status.APPROVED,
                 ]
                 or timezone.now() >= booking.start_time
             ):
-                raise PermissionDeniedError(
-                    "You are not allowed to reschedule this booking."
-                )
+                raise PermissionDeniedError("You are not allowed to reschedule this booking.")
 
             Room.objects.select_for_update().get(pk=booking.room_id)
             self._validate_slot(start_time, end_time)
             self._validate_room(booking.room)
-            member_ids = list(
-                booking.members.values_list("pk", flat=True)
-            )
+            member_ids = list(booking.members.values_list("pk", flat=True))
             participant_ids = set(member_ids)
             participant_ids.add(booking.representative_id)
             for participant_id in participant_ids:
@@ -338,20 +356,28 @@ class BookingService:
                     exclude_booking_id=booking.pk,
                 )
 
-            if MaintenancePeriod.objects.filter(room_id=booking.room_id).filter(
-                start_time__lt=end_time,
-                end_time__gt=start_time,
-            ).exists():
+            if (
+                MaintenancePeriod.objects.filter(room_id=booking.room_id)
+                .filter(
+                    start_time__lt=end_time,
+                    end_time__gt=start_time,
+                )
+                .exists()
+            ):
                 raise BookingConflictError(
                     "The selected time slot is unavailable due to scheduled room maintenance."
                 )
 
-            active_conflict = Booking.objects.filter(
-                room_id=booking.room_id,
-                status__in=[Booking.Status.PENDING, Booking.Status.APPROVED],
-                start_time__lt=end_time,
-                end_time__gt=start_time,
-            ).exclude(pk=booking.pk).exists()
+            active_conflict = (
+                Booking.objects.filter(
+                    room_id=booking.room_id,
+                    status__in=[Booking.Status.PENDING, Booking.Status.APPROVED],
+                    start_time__lt=end_time,
+                    end_time__gt=start_time,
+                )
+                .exclude(pk=booking.pk)
+                .exists()
+            )
             if active_conflict:
                 raise BookingConflictError(
                     "The selected time slot conflicts with an existing reservation."
@@ -405,9 +431,7 @@ class BookingService:
         """Update the global manual/FCFS approval setting."""
 
         if librarian.user.role != User.Role.LIBRARIAN or not librarian.user.is_active:
-            raise PermissionDeniedError(
-                "You are not allowed to change approval mode."
-            )
+            raise PermissionDeniedError("You are not allowed to change approval mode.")
         Setting.objects.update_or_create(
             setting_name="auto_approval_enabled",
             defaults={"setting_value": "true" if enabled else "false"},
@@ -425,18 +449,11 @@ class BookingService:
         if not isinstance(purpose, str) or not purpose.strip():
             raise BookingValidationError("Purpose is required.")
         if len(purpose.strip()) > 255:
-            raise BookingValidationError(
-                "Invalid group member information or member count."
-            )
+            raise BookingValidationError("Invalid group member information or member count.")
 
     def _validate_representative(self, student: Student) -> None:
-        if (
-            not student.user.is_active
-            or student.user.role != User.Role.STUDENT
-        ):
-            raise PermissionDeniedError(
-                "You are not allowed to create this booking."
-            )
+        if not student.user.is_active or student.user.role != User.Role.STUDENT:
+            raise PermissionDeniedError("You are not allowed to create this booking.")
 
     def _validate_members(
         self,
@@ -445,22 +462,14 @@ class BookingService:
         room: Room,
     ) -> None:
         if not members:
-            raise BookingValidationError(
-                "Invalid group member information or member count."
-            )
+            raise BookingValidationError("Invalid group member information or member count.")
         unique_ids = {member.pk for member in members}
         if len(unique_ids) != len(members):
-            raise BookingValidationError(
-                "Invalid group member information or member count."
-            )
+            raise BookingValidationError("Invalid group member information or member count.")
         if representative.pk not in unique_ids:
-            raise BookingValidationError(
-                "Invalid group member information or member count."
-            )
+            raise BookingValidationError("Invalid group member information or member count.")
         if len(unique_ids) > room.capacity:
-            raise BookingValidationError(
-                "Invalid group member information or member count."
-            )
+            raise BookingValidationError("Invalid group member information or member count.")
 
     def _validate_slot(self, start_time: datetime, end_time: datetime) -> None:
         if end_time <= start_time:
@@ -471,11 +480,7 @@ class BookingService:
             )
         start_clock = start_time.time().replace(tzinfo=None)
         end_clock = end_time.time().replace(tzinfo=None)
-        if (
-            start_clock < OPEN_TIME
-            or end_clock > CLOSE_TIME
-            or start_clock >= end_clock
-        ):
+        if start_clock < OPEN_TIME or end_clock > CLOSE_TIME or start_clock >= end_clock:
             raise BookingValidationError(
                 "Bookings are only allowed within official library operating hours (08:00–17:00)."
             )
@@ -523,8 +528,7 @@ class BookingService:
             ],
         )
         daily_hours = sum(
-            (booking.end_time - booking.start_time).total_seconds() / 3600.0
-            for booking in daily
+            (booking.end_time - booking.start_time).total_seconds() / 3600.0 for booking in daily
         )
         if Decimal(str(daily_hours)) + duration > Decimal("4.0"):
             raise QuotaExceededError("Daily booking limit exceeded.")
@@ -546,16 +550,14 @@ class BookingService:
             ]
         )
         weekly_hours = sum(
-            (booking.end_time - booking.start_time).total_seconds() / 3600.0
-            for booking in weekly
+            (booking.end_time - booking.start_time).total_seconds() / 3600.0 for booking in weekly
         )
         if Decimal(str(weekly_hours)) + duration > Decimal("8.0"):
             raise QuotaExceededError("Weekly booking limit exceeded.")
 
     def _student_bookings(self, student_id: int):
         return Booking.objects.filter(
-            Q(representative_id=student_id)
-            | Q(members__user_id=student_id)
+            Q(representative_id=student_id) | Q(members__user_id=student_id)
         ).distinct()
 
     def _enqueue_notification(

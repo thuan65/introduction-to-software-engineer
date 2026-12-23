@@ -1,10 +1,7 @@
 import pytest
 
-from smartlib.services.booking_service import BookingService
-
 from datetime import datetime, time, timedelta
 
-import pytest
 from django.utils import timezone
 
 from smartlib.models import Booking, MaintenancePeriod, Notification
@@ -37,6 +34,7 @@ def _create_booking(student, room, start_time, end_time, status=Booking.Status.P
         status=status,
     )
 
+
 def _create_cancellation_booking(student, room, status, start_time=None):
     start_time = start_time or (timezone.now() + timedelta(days=1))
 
@@ -53,13 +51,16 @@ def _create_cancellation_booking(student, room, status, start_time=None):
 
 # ── Booking quota ──────────────────────────────────────────
 
+
 @pytest.mark.django_db
 def test_tc_12_weekly_quota_at_limit_is_accepted(student, room):
     monday = _next_monday()
 
     _create_booking(
-        student, room,
-        _at(monday, 8), _at(monday, 12),
+        student,
+        room,
+        _at(monday, 8),
+        _at(monday, 12),
     )
 
     result = BookingService().validate_quota(
@@ -77,7 +78,8 @@ def test_tc_13_weekly_quota_exceeding_limit_is_rejected(student, room):
 
     _create_booking(student, room, _at(monday, 8), _at(monday, 12))
     _create_booking(
-        student, room,
+        student,
+        room,
         _at(monday + timedelta(days=1), 8),
         _at(monday + timedelta(days=1), 11),
     )
@@ -107,8 +109,10 @@ def test_tc_17_daily_quota_exceeding_limit_is_rejected(student, room):
     monday = _next_monday()
 
     _create_booking(
-        student, room,
-        _at(monday, 8), _at(monday, 11),
+        student,
+        room,
+        _at(monday, 8),
+        _at(monday, 11),
     )
 
     with pytest.raises(QuotaExceededError, match="Daily booking limit"):
@@ -120,6 +124,7 @@ def test_tc_17_daily_quota_exceeding_limit_is_rejected(student, room):
 
 
 # ── Booking conflict ───────────────────────────────────────
+
 
 @pytest.mark.django_db
 def test_tc_20_booking_outside_operating_hours_is_rejected(student, room):
@@ -160,14 +165,15 @@ def test_tc_21_booking_overlapping_maintenance_is_rejected(student, room):
 
 # ── Booking approval ───────────────────────────────────────
 
+
 @pytest.mark.django_db
-def test_tc_28_pending_booking_can_be_approved(
-    student, room, librarian
-):
+def test_tc_28_pending_booking_can_be_approved(student, room, librarian):
     monday = _next_monday()
     booking = _create_booking(
-        student, room,
-        _at(monday, 8), _at(monday, 10),
+        student,
+        room,
+        _at(monday, 8),
+        _at(monday, 10),
     )
 
     BookingService().review_booking(
@@ -184,13 +190,13 @@ def test_tc_28_pending_booking_can_be_approved(
 
 
 @pytest.mark.django_db
-def test_tc_29_pending_booking_can_be_rejected_with_reason(
-    student, room, librarian
-):
+def test_tc_29_pending_booking_can_be_rejected_with_reason(student, room, librarian):
     monday = _next_monday()
     booking = _create_booking(
-        student, room,
-        _at(monday, 8), _at(monday, 10),
+        student,
+        room,
+        _at(monday, 8),
+        _at(monday, 10),
     )
 
     BookingService().review_booking(
@@ -208,13 +214,13 @@ def test_tc_29_pending_booking_can_be_rejected_with_reason(
 
 
 @pytest.mark.django_db
-def test_tc_29_rejection_without_reason_is_rejected(
-    student, room, librarian
-):
+def test_tc_29_rejection_without_reason_is_rejected(student, room, librarian):
     monday = _next_monday()
     booking = _create_booking(
-        student, room,
-        _at(monday, 8), _at(monday, 10),
+        student,
+        room,
+        _at(monday, 8),
+        _at(monday, 10),
     )
 
     with pytest.raises(BookingValidationError, match="Rejection reason is required"):
@@ -230,13 +236,13 @@ def test_tc_29_rejection_without_reason_is_rejected(
 
 
 @pytest.mark.django_db
-def test_tc_30_already_reviewed_booking_cannot_be_reviewed_again(
-    student, room, librarian
-):
+def test_tc_30_already_reviewed_booking_cannot_be_reviewed_again(student, room, librarian):
     monday = _next_monday()
     booking = _create_booking(
-        student, room,
-        _at(monday, 8), _at(monday, 10),
+        student,
+        room,
+        _at(monday, 8),
+        _at(monday, 10),
         status=Booking.Status.APPROVED,
     )
 
@@ -250,6 +256,7 @@ def test_tc_30_already_reviewed_booking_cannot_be_reviewed_again(
 
     booking.refresh_from_db()
     assert booking.status == Booking.Status.APPROVED
+
 
 @pytest.mark.django_db
 def test_tc_18_overlapping_existing_booking_is_detected(
@@ -270,12 +277,9 @@ def test_tc_18_overlapping_existing_booking_is_detected(
     assert result is True
 
 
-
 @pytest.mark.django_db
 def test_tc_24_pending_booking_can_be_cancelled(student, room):
-    booking = _create_cancellation_booking(
-        student, room, Booking.Status.PENDING
-    )
+    booking = _create_cancellation_booking(student, room, Booking.Status.PENDING)
 
     BookingService().cancel_booking(booking.booking_id, student)
 
@@ -290,9 +294,7 @@ def test_tc_24_pending_booking_can_be_cancelled(student, room):
 
 @pytest.mark.django_db
 def test_tc_25_approved_booking_can_be_cancelled(student, room):
-    booking = _create_cancellation_booking(
-        student, room, Booking.Status.APPROVED
-    )
+    booking = _create_cancellation_booking(student, room, Booking.Status.APPROVED)
 
     BookingService().cancel_booking(booking.booking_id, student)
 

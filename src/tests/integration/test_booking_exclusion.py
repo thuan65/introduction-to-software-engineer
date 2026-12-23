@@ -81,9 +81,7 @@ class TestBookingExclusionAndMaintenance:
             Booking.Status.APPROVED,
         ],
     )
-    def test_overlapping_active_bookings_are_rejected(
-        self, room, student, existing_status
-    ):
+    def test_overlapping_active_bookings_are_rejected(self, room, student, existing_status):
         day = datetime(2026, 12, 14, tzinfo=timezone.utc)
         other_user = User.objects.create(
             full_name="Student B",
@@ -334,9 +332,7 @@ class TestBookingValidationAndQuotas:
             )
 
     @pytest.mark.django_db
-    def test_create_booking_happy_path_persists_members_and_notification(
-        self, room, student
-    ):
+    def test_create_booking_happy_path_persists_members_and_notification(self, room, student):
         day = datetime(2026, 12, 14, tzinfo=timezone.utc)
         extra_users = [
             User.objects.create(
@@ -377,18 +373,30 @@ class TestBookingValidationAndQuotas:
 
         with pytest.raises(ValueError):
             service.create_booking(
-                student, room, make_datetime(day, 9), make_datetime(day, 10),
-                [], "Study",
+                student,
+                room,
+                make_datetime(day, 9),
+                make_datetime(day, 10),
+                [],
+                "Study",
             )
         with pytest.raises(ValueError):
             service.create_booking(
-                student, room, make_datetime(day, 9), make_datetime(day, 10),
-                [student, student], "Study",
+                student,
+                room,
+                make_datetime(day, 9),
+                make_datetime(day, 10),
+                [student, student],
+                "Study",
             )
         with pytest.raises(ValueError):
             service.create_booking(
-                student, room, make_datetime(day, 9), make_datetime(day, 10),
-                [other], "Study",
+                student,
+                room,
+                make_datetime(day, 9),
+                make_datetime(day, 10),
+                [other],
+                "Study",
             )
 
     @pytest.mark.django_db
@@ -574,7 +582,10 @@ class TestBookingLifecycleAndReview:
     def test_cancel_other_student_booking_is_rejected(self, room, student):
         day = datetime(2026, 12, 14, tzinfo=timezone.utc)
         booking = create_raw_booking(
-            room, student, make_datetime(day, 9), make_datetime(day, 10),
+            room,
+            student,
+            make_datetime(day, 9),
+            make_datetime(day, 10),
             Booking.Status.PENDING,
         )
         other_user = User.objects.create(
@@ -596,16 +607,25 @@ class TestBookingLifecycleAndReview:
         service = BookingService()
 
         past = create_raw_booking(
-            room, student, make_datetime(past_day, 9), make_datetime(past_day, 10),
+            room,
+            student,
+            make_datetime(past_day, 9),
+            make_datetime(past_day, 10),
             Booking.Status.PENDING,
         )
         cancelled = create_raw_booking(
-            room, student, make_datetime(future_day, 13), make_datetime(future_day, 14),
+            room,
+            student,
+            make_datetime(future_day, 13),
+            make_datetime(future_day, 14),
             Booking.Status.CANCELLED,
         )
 
         rejected = create_raw_booking(
-            room, student, make_datetime(future_day, 15), make_datetime(future_day, 16),
+            room,
+            student,
+            make_datetime(future_day, 15),
+            make_datetime(future_day, 16),
             Booking.Status.REJECTED,
         )
 
@@ -617,18 +637,17 @@ class TestBookingLifecycleAndReview:
             service.cancel_booking(rejected.booking_id, student)
 
     @pytest.mark.django_db
-    def test_review_booking_approve_pending_succeeds(
-        self, room, student, librarian
-    ):
+    def test_review_booking_approve_pending_succeeds(self, room, student, librarian):
         day = datetime(2026, 12, 14, tzinfo=timezone.utc)
         booking = create_raw_booking(
-            room, student, make_datetime(day, 9), make_datetime(day, 10),
+            room,
+            student,
+            make_datetime(day, 9),
+            make_datetime(day, 10),
             Booking.Status.PENDING,
         )
 
-        BookingService().review_booking(
-            booking.booking_id, librarian, approve=True
-        )
+        BookingService().review_booking(booking.booking_id, librarian, approve=True)
 
         booking.refresh_from_db()
         assert booking.status == Booking.Status.APPROVED
@@ -642,7 +661,10 @@ class TestBookingLifecycleAndReview:
     ):
         day = datetime(2026, 12, 14, tzinfo=timezone.utc)
         blank_booking = create_raw_booking(
-            room, student, make_datetime(day, 9), make_datetime(day, 10),
+            room,
+            student,
+            make_datetime(day, 9),
+            make_datetime(day, 10),
             Booking.Status.PENDING,
         )
 
@@ -652,7 +674,10 @@ class TestBookingLifecycleAndReview:
             )
 
         reject_booking = create_raw_booking(
-            room, student, make_datetime(day, 11), make_datetime(day, 12),
+            room,
+            student,
+            make_datetime(day, 11),
+            make_datetime(day, 12),
             Booking.Status.PENDING,
         )
         BookingService().review_booking(
@@ -668,12 +693,13 @@ class TestBookingLifecycleAndReview:
         assert Notification.objects.filter(booking=reject_booking).count() >= 1
 
     @pytest.mark.django_db
-    def test_review_already_processed_booking_is_rejected(
-        self, room, student, librarian
-    ):
+    def test_review_already_processed_booking_is_rejected(self, room, student, librarian):
         day = datetime(2026, 12, 14, tzinfo=timezone.utc)
         booking = create_raw_booking(
-            room, student, make_datetime(day, 9), make_datetime(day, 10),
+            room,
+            student,
+            make_datetime(day, 9),
+            make_datetime(day, 10),
             Booking.Status.APPROVED,
         )
 
@@ -681,6 +707,4 @@ class TestBookingLifecycleAndReview:
             BookingValidationError,
             match="This request has already been processed",
         ):
-            BookingService().review_booking(
-                booking.booking_id, librarian, approve=True
-            )
+            BookingService().review_booking(booking.booking_id, librarian, approve=True)

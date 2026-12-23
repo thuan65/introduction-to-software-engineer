@@ -68,16 +68,10 @@ class RoomSearchView(View):
         if searched and form.is_valid():
             data = form.cleaned_data
 
-            start_time = timezone.make_aware(
-                datetime.combine(data["date"], data["start_time"])
-            )
-            end_time = timezone.make_aware(
-                datetime.combine(data["date"], data["end_time"])
-            )
+            start_time = timezone.make_aware(datetime.combine(data["date"], data["start_time"]))
+            end_time = timezone.make_aware(datetime.combine(data["date"], data["end_time"]))
 
-            equipment_ids = list(
-                data["equipment"].values_list("equipment_id", flat=True)
-            )
+            equipment_ids = list(data["equipment"].values_list("equipment_id", flat=True))
 
             try:
                 rooms = RoomService().search_available_rooms(
@@ -97,8 +91,8 @@ class RoomSearchView(View):
                 "rooms": rooms,
                 "searched": searched,
                 "quota": _quota_summary(
-                    request, getattr(form, "cleaned_data", {}).get("date")
-                    or timezone.localdate(),
+                    request,
+                    getattr(form, "cleaned_data", {}).get("date") or timezone.localdate(),
                 ),
             },
         )
@@ -111,23 +105,13 @@ class BookingCreateView(View):
         """Require an active student profile."""
         user = getattr(request, "smartlib_user", None)
 
-        if (
-            user is None
-            or not user.is_active
-            or user.role != User.Role.STUDENT
-        ):
-            return HttpResponseForbidden(
-                "Only students can submit booking requests."
-            )
+        if user is None or not user.is_active or user.role != User.Role.STUDENT:
+            return HttpResponseForbidden("Only students can submit booking requests.")
 
-        self.student = Student.objects.select_related("user").filter(
-            user=user
-        ).first()
+        self.student = Student.objects.select_related("user").filter(user=user).first()
 
         if self.student is None:
-            return HttpResponseForbidden(
-                "Your student profile is unavailable."
-            )
+            return HttpResponseForbidden("Your student profile is unavailable.")
 
         return super().dispatch(request, *args, **kwargs)
 
@@ -148,18 +132,12 @@ class BookingCreateView(View):
         if form.is_valid():
             data = form.cleaned_data
 
-            start_time = timezone.make_aware(
-                datetime.combine(data["date"], data["start_time"])
-            )
-            end_time = timezone.make_aware(
-                datetime.combine(data["date"], data["end_time"])
-            )
+            start_time = timezone.make_aware(datetime.combine(data["date"], data["start_time"]))
+            end_time = timezone.make_aware(datetime.combine(data["date"], data["end_time"]))
 
             members = list(data["member_codes"])
 
-            if not any(
-                member.pk == self.student.pk for member in members
-            ):
+            if not any(member.pk == self.student.pk for member in members):
                 members.append(self.student)
 
             try:
@@ -180,8 +158,7 @@ class BookingCreateView(View):
             else:
                 messages.success(
                     request,
-                    f"Booking #{booking.pk} submitted. "
-                    f"Status: {booking.get_status_display()}.",
+                    f"Booking #{booking.pk} submitted. Status: {booking.get_status_display()}.",
                 )
                 return _student_redirect(request, "student:room-search")
 
@@ -214,25 +191,15 @@ class MyBookingsView(View):
         """List bookings where the student is representative or member."""
         user = getattr(request, "smartlib_user", None)
 
-        if (
-            user is None
-            or not user.is_active
-            or user.role != User.Role.STUDENT
-        ):
-            return HttpResponseForbidden(
-                "Only students can access this page."
-            )
+        if user is None or not user.is_active or user.role != User.Role.STUDENT:
+            return HttpResponseForbidden("Only students can access this page.")
 
         student = Student.objects.filter(user=user).first()
 
         if student is None:
-            return HttpResponseForbidden(
-                "Your student profile is unavailable."
-            )
+            return HttpResponseForbidden("Your student profile is unavailable.")
 
-        bookings = BookingService().get_student_bookings(
-            student_id=student.pk
-        )
+        bookings = BookingService().get_student_bookings(student_id=student.pk)
         bookings = sorted(
             bookings,
             key=lambda booking: booking.start_time,
@@ -244,7 +211,8 @@ class MyBookingsView(View):
         for booking in bookings:
             booking.can_cancel = (
                 booking.representative_id == student.pk
-                and booking.status in (
+                and booking.status
+                in (
                     Booking.Status.PENDING,
                     Booking.Status.APPROVED,
                 )
@@ -253,28 +221,39 @@ class MyBookingsView(View):
 
         selected_status = request.GET.get("status", "all")
         categories = (
-            ("all", "All"), ("upcoming", "Upcoming"), ("completed", "Completed"),
-            ("cancelled", "Cancelled"), ("rejected", "Rejected"),
+            ("all", "All"),
+            ("upcoming", "Upcoming"),
+            ("completed", "Completed"),
+            ("cancelled", "Cancelled"),
+            ("rejected", "Rejected"),
         )
         if selected_status not in {key for key, _ in categories}:
             selected_status = "all"
         if selected_status == "upcoming":
-            bookings = [booking for booking in bookings if booking.start_time > now
-                        and booking.status in (Booking.Status.PENDING, Booking.Status.APPROVED)]
+            bookings = [
+                booking
+                for booking in bookings
+                if booking.start_time > now
+                and booking.status in (Booking.Status.PENDING, Booking.Status.APPROVED)
+            ]
         elif selected_status == "completed":
-            bookings = [booking for booking in bookings
-                        if booking.status == Booking.Status.COMPLETED]
+            bookings = [
+                booking for booking in bookings if booking.status == Booking.Status.COMPLETED
+            ]
         elif selected_status == "cancelled":
-            bookings = [booking for booking in bookings if booking.status in (
-                Booking.Status.CANCELLED, Booking.Status.CANCELLED_BY_LIBRARY)]
+            bookings = [
+                booking
+                for booking in bookings
+                if booking.status in (Booking.Status.CANCELLED, Booking.Status.CANCELLED_BY_LIBRARY)
+            ]
         elif selected_status == "rejected":
-            bookings = [booking for booking in bookings
-                        if booking.status == Booking.Status.REJECTED]
+            bookings = [
+                booking for booking in bookings if booking.status == Booking.Status.REJECTED
+            ]
         return render(
             request,
             "student/my_bookings.html",
-            {"bookings": bookings, "selected_status": selected_status,
-             "categories": categories},
+            {"bookings": bookings, "selected_status": selected_status, "categories": categories},
         )
 
 
@@ -285,21 +264,13 @@ class BookingCancelView(View):
         """Require an active student profile."""
         user = getattr(request, "smartlib_user", None)
 
-        if (
-            user is None
-            or not user.is_active
-            or user.role != User.Role.STUDENT
-        ):
-            return HttpResponseForbidden(
-                "Only students can access this page."
-            )
+        if user is None or not user.is_active or user.role != User.Role.STUDENT:
+            return HttpResponseForbidden("Only students can access this page.")
 
         self.student = Student.objects.filter(user=user).first()
 
         if self.student is None:
-            return HttpResponseForbidden(
-                "Your student profile is unavailable."
-            )
+            return HttpResponseForbidden("Your student profile is unavailable.")
 
         return super().dispatch(request, *args, **kwargs)
 
@@ -316,7 +287,8 @@ class BookingCancelView(View):
         booking = self.get_owned_booking(booking_id)
 
         if (
-            booking.status not in (
+            booking.status
+            not in (
                 Booking.Status.PENDING,
                 Booking.Status.APPROVED,
             )
@@ -377,7 +349,8 @@ class BookingRescheduleView(BookingCancelView):
         booking = self.get_owned_booking(booking_id)
 
         if (
-            booking.status not in (
+            booking.status
+            not in (
                 Booking.Status.PENDING,
                 Booking.Status.APPROVED,
             )
@@ -414,12 +387,8 @@ class BookingRescheduleView(BookingCancelView):
         if form.is_valid():
             data = form.cleaned_data
 
-            start_time = timezone.make_aware(
-                datetime.combine(data["date"], data["start_time"])
-            )
-            end_time = timezone.make_aware(
-                datetime.combine(data["date"], data["end_time"])
-            )
+            start_time = timezone.make_aware(datetime.combine(data["date"], data["start_time"]))
+            end_time = timezone.make_aware(datetime.combine(data["date"], data["end_time"]))
 
             try:
                 updated = BookingService().reschedule_booking(
@@ -437,8 +406,7 @@ class BookingRescheduleView(BookingCancelView):
             else:
                 messages.success(
                     request,
-                    f"Booking #{updated.pk} rescheduled. "
-                    f"Status: {updated.get_status_display()}.",
+                    f"Booking #{updated.pk} rescheduled. Status: {updated.get_status_display()}.",
                 )
                 return _student_redirect(request, "student:my-bookings")
 

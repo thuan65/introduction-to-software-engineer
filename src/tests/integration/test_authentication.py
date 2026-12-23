@@ -52,9 +52,7 @@ def test_tc_01_student_with_valid_credentials_is_logged_in(client, student_accou
     assert client.session[SESSION_USER_KEY] == student_account.pk
 
 
-def test_tc_02_librarian_with_valid_credentials_is_logged_in(
-    client, librarian_account
-):
+def test_tc_02_librarian_with_valid_credentials_is_logged_in(client, librarian_account):
     response = client.post(
         reverse("auth:login"),
         {

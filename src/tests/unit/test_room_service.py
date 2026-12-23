@@ -8,9 +8,7 @@ from smartlib.services.room_service import RoomService
 
 
 def _at(day, hour):
-    return timezone.make_aware(
-        datetime.combine(day, time(hour, 0))
-    )
+    return timezone.make_aware(datetime.combine(day, time(hour, 0)))
 
 
 @pytest.mark.django_db

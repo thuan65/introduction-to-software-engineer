@@ -8,7 +8,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -43,15 +42,11 @@ class Migration(migrations.Migration):
                 ("reviewed_at", models.DateTimeField(blank=True, null=True)),
                 (
                     "created_at",
-                    models.DateTimeField(
-                        db_default=django.db.models.functions.datetime.Now()
-                    ),
+                    models.DateTimeField(db_default=django.db.models.functions.datetime.Now()),
                 ),
                 (
                     "updated_at",
-                    models.DateTimeField(
-                        db_default=django.db.models.functions.datetime.Now()
-                    ),
+                    models.DateTimeField(db_default=django.db.models.functions.datetime.Now()),
                 ),
             ],
         ),
@@ -83,9 +78,7 @@ class Migration(migrations.Migration):
             fields=[
                 (
                     "user_id",
-                    models.BigAutoField(
-                        db_column="user_id", primary_key=True, serialize=False
-                    ),
+                    models.BigAutoField(db_column="user_id", primary_key=True, serialize=False),
                 ),
                 ("full_name", models.CharField(max_length=100)),
                 ("email", models.EmailField(max_length=254, unique=True)),
@@ -99,9 +92,7 @@ class Migration(migrations.Migration):
                 ("is_active", models.BooleanField(default=True)),
                 (
                     "created_at",
-                    models.DateTimeField(
-                        db_default=django.db.models.functions.datetime.Now()
-                    ),
+                    models.DateTimeField(db_default=django.db.models.functions.datetime.Now()),
                 ),
             ],
         ),
@@ -117,9 +108,7 @@ class Migration(migrations.Migration):
                 ("reason", models.CharField(max_length=255)),
                 (
                     "created_at",
-                    models.DateTimeField(
-                        db_default=django.db.models.functions.datetime.Now()
-                    ),
+                    models.DateTimeField(db_default=django.db.models.functions.datetime.Now()),
                 ),
             ],
         ),
@@ -155,9 +144,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "created_at",
-                    models.DateTimeField(
-                        db_default=django.db.models.functions.datetime.Now()
-                    ),
+                    models.DateTimeField(db_default=django.db.models.functions.datetime.Now()),
                 ),
             ],
         ),
@@ -394,9 +381,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="room",
-            index=models.Index(
-                fields=["status", "capacity"], name="room_status_capacity_idx"
-            ),
+            index=models.Index(fields=["status", "capacity"], name="room_status_capacity_idx"),
         ),
         migrations.AddConstraint(
             model_name="room",
