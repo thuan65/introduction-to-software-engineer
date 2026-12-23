@@ -86,9 +86,7 @@ class BookingCreateForm(RoomSearchForm):
 
     room = RoomChoiceField(
         label="Room",
-        queryset=Room.objects.filter(
-            status=Room.Status.ACTIVE
-        ).order_by("floor_id", "room_number"),
+        queryset=Room.objects.filter(status=Room.Status.ACTIVE).order_by("floor_id", "room_number"),
     )
     member_codes = forms.CharField(
         label="Other members' student IDs",
@@ -109,16 +107,10 @@ class BookingCreateForm(RoomSearchForm):
     def clean_member_codes(self):
         """Resolve student codes and reject invalid or duplicate members."""
         raw = self.cleaned_data.get("member_codes", "")
-        codes = [
-            code.strip()
-            for code in raw.replace("\n", ",").split(",")
-            if code.strip()
-        ]
+        codes = [code.strip() for code in raw.replace("\n", ",").split(",") if code.strip()]
 
         if len(codes) != len(set(codes)):
-            raise forms.ValidationError(
-                "Each student ID must appear only once."
-            )
+            raise forms.ValidationError("Each student ID must appear only once.")
 
         members = list(
             Student.objects.select_related("user").filter(
@@ -129,9 +121,7 @@ class BookingCreateForm(RoomSearchForm):
         )
 
         if len(members) != len(codes):
-            raise forms.ValidationError(
-                "One or more student IDs are invalid or inactive."
-            )
+            raise forms.ValidationError("One or more student IDs are invalid or inactive.")
 
         return members
 
@@ -142,9 +132,7 @@ class BookingCreateForm(RoomSearchForm):
         start = cleaned_data.get("start_time")
 
         if date and start:
-            starts_at = timezone.make_aware(
-                datetime.combine(date, start)
-            )
+            starts_at = timezone.make_aware(datetime.combine(date, start))
             if starts_at <= timezone.now():
                 self.add_error(
                     "start_time",

@@ -15,9 +15,7 @@ from smartlib.views.librarian import (
 app_name = "librarian"
 
 urlpatterns = [
-    path(
-        "bookings/pending/", PendingBookingQueueView.as_view(), name="pending-bookings"
-    ),
+    path("bookings/pending/", PendingBookingQueueView.as_view(), name="pending-bookings"),
     path(
         "bookings/<int:booking_id>/review/",
         BookingReviewView.as_view(),

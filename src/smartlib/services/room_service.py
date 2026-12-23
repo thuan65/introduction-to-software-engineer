@@ -76,9 +76,7 @@ class RoomService:
 
         return list(queryset.distinct().order_by("floor_id", "room_number"))
 
-    def save_room_profile(
-        self, librarian: Librarian, room_data: dict[str, object]
-    ) -> Room:
+    def save_room_profile(self, librarian: Librarian, room_data: dict[str, object]) -> Room:
         """Create or update a study room profile and its equipment (UC-08, TC-31–TC-33)."""
         self._validate_librarian(librarian)
 
@@ -98,9 +96,7 @@ class RoomService:
             floor_num_int = int(floor_number)
             capacity_int = int(capacity)
         except (TypeError, ValueError) as exc:
-            raise RoomValidationError(
-                "Floor number and capacity must be valid integers."
-            ) from exc
+            raise RoomValidationError("Floor number and capacity must be valid integers.") from exc
 
         if capacity_int <= 0:
             raise RoomValidationError("Room capacity must be greater than 0.")
@@ -145,9 +141,7 @@ class RoomService:
 
             if equipment_ids is not None:
                 RoomEquipment.objects.filter(room=room).delete()
-                valid_equipment = Equipment.objects.filter(
-                    equipment_id__in=equipment_ids
-                )
+                valid_equipment = Equipment.objects.filter(equipment_id__in=equipment_ids)
                 RoomEquipment.objects.bulk_create(
                     [RoomEquipment(room=room, equipment=eq) for eq in valid_equipment]
                 )
@@ -192,9 +186,7 @@ class RoomService:
         self._validate_librarian(librarian)
 
         if not start_time or not end_time or end_time <= start_time:
-            raise RoomValidationError(
-                "Maintenance end time must be later than start time."
-            )
+            raise RoomValidationError("Maintenance end time must be later than start time.")
 
         cleaned_reason = (reason or "").strip()
         if not cleaned_reason:

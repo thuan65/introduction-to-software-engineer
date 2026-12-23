@@ -105,9 +105,7 @@ class Room(models.Model):
                 name="room_status_valid",
             ),
         ]
-        indexes = [
-            models.Index(fields=("status", "capacity"), name="room_status_capacity_idx")
-        ]
+        indexes = [models.Index(fields=("status", "capacity"), name="room_status_capacity_idx")]
 
 
 class Equipment(models.Model):

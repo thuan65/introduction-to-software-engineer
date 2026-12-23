@@ -64,6 +64,9 @@ SmartLib-Booking/                  # gốc Repo
    ```bash
    docker run --name smartlib-postgres -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=smartlib_db -p 5432:5432 -d postgres:16
 * Cách B — Cài PostgreSQL trực tiếp: Tạo database tên smartlib_db trên cổng mặc định 5432 với user postgres.
+* Khởi động docker database:
+   ```bash
+   docker start smartlib-postgres
 
 4. Cấu hình biến môi trường: Tạo file .env bên trong thư mục src/ (src/.env):
 
@@ -72,17 +75,41 @@ SmartLib-Booking/                  # gốc Repo
    uv run python manage.py migrate
 
 6. Seeding database trong thu mục /src:
-   Thêm dữ liệu còn thiếu (giữ nguyên dữ liệu cũ):
+* Thêm dữ liệu còn thiếu (giữ nguyên dữ liệu cũ):
    ```bash
    uv run python seed.py
 
-   Xóa sạch dữ liệu cũ và tạo lại từ đầu:
+* Xóa sạch dữ liệu cũ và tạo lại từ đầu:
    ```bash
    uv run python seed.py --reset
 
-7. Tài khoản seed
-- "Library Admin A", "librarian1@hcmus.edu.vn", "LIB-001"
-- "Nguyen Van An", "student1@student.hcmus.edu.vn", "24127106"
+* Tài khoản seed
+   ```bash
+   "Library Admin A", "librarian1@hcmus.edu.vn", "LIB-001"
+   "Nguyen Van An", "student1@student.hcmus.edu.vn", "24127106"
+   ```
+
+7. **Cài đặt và cấu hình Ollama (để sử dụng AI Assistant):**
+   * **Cài đặt Ollama:**
+     * **Windows (PowerShell):**
+       ```powershell
+       winget install Ollama.Ollama
+       ```
+     * **Linux:**
+       ```bash
+       curl -fsSL https://ollama.com/install.sh | sh
+       ```
+   * **Tải model theo giá trị biến `VLM_MODEL` trong file `src/.env`:**
+     * **Windows (PowerShell / CMD):**
+       ```powershell
+       ollama pull <VLM_MODEL>
+       ```
+     * **Linux:**
+       ```bash
+       ollama pull <VLM_MODEL>
+       ```
+   * **Cấu hình port (mặc định của Ollama là `11434`):**
+     * Nếu giữ nguyên port mặc định, không cần chỉnh thêm. Nếu có thay đổi internal port của Ollama, hãy cập nhật lại giá trị `VLM_BASE_URL` trong file `src/.env` cho khớp (ví dụ: `VLM_BASE_URL=http://localhost:<new-port>`).
    
 
 ## 4. Các lệnh vận hành chính
@@ -94,7 +121,9 @@ SmartLib-Booking/                  # gốc Repo
 | Tạo & áp dụng migration mới | `uv run python manage.py makemigrations && uv run python manage.py migrate` |
 | Chạy toàn bộ kiểm thử (Unit + PostgreSQL) | `uv run pytest` |
 | Chạy riêng kiểm thử đơn vị (không cần DB) | `uv run pytest tests/unit/` |
+| Chạy kiểm thử đơn vị (chi tiết từng test) | `uv run pytest tests/unit -v` |
 | Kiểm tra độ phủ kiểm thử (Coverage) | `uv run pytest --cov=smartlib` |
+| Kiểm tra branch coverage tầng nghiệp vụ (Business Layer) | `uv run pytest --cov=smartlib.services --cov=smartlib.models --cov-branch --cov-report=term-missing` |
 | Kiểm tra chuẩn mã nguồn (PEP 8) | `uv run flake8` |
 | Tự động định dạng mã nguồn (Black) | `uv run black .` |
 

@@ -41,11 +41,7 @@ def test_all_domain_models_are_registered():
     }
 
     assert expected_models.issubset(
-        {
-            model.__name__
-            for model in apps.get_models()
-            if model.__module__ == models.__name__
-        }
+        {model.__name__ for model in apps.get_models() if model.__module__ == models.__name__}
     )
 
 
