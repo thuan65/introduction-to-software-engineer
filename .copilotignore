@@ -1,0 +1,6 @@
+/pa/
+/pa/**
+*.pdf
+*.docx
+.venv/
+__pycache__/
